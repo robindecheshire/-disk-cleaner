@@ -64,11 +64,7 @@ namespace DiskCleanupAssistant.Scanning
                 .SelectMany(rule => _rules.ExpandPaths(rule).Select(path => new KeyValuePair<CleanupRule, string>(rule, path)))
                 .Where(target => selectedRoots == null || selectedRoots.Any(root => IsOnDrive(target.Value, root)))
                 .ToList();
-            var systemRoot = NormalizeDriveRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
-            var discoveryRoots = selectedRoots == null
-                ? new List<string>()
-                : selectedRoots.Where(root => !string.Equals(root, systemRoot, StringComparison.OrdinalIgnoreCase)).ToList();
-            var totalSteps = targets.Count + discoveryRoots.Count;
+            var totalSteps = targets.Count;
             if (progress != null) progress.Report(new ScanProgress { CurrentPath = "准备扫描", CompletedSteps = 0, TotalSteps = totalSteps });
             for (var targetIndex = 0; targetIndex < targets.Count; targetIndex++)
             {
@@ -145,106 +141,10 @@ namespace DiskCleanupAssistant.Scanning
                     });
                 }
             }
-            for (var rootIndex = 0; rootIndex < discoveryRoots.Count; rootIndex++)
-            {
-                ScanNonSystemDriveHints(discoveryRoots[rootIndex], candidates, progress, pause, token,
-                    ref examined, ref denied, targets.Count + rootIndex, totalSteps);
-                if (progress != null) progress.Report(new ScanProgress
-                {
-                    CurrentPath = discoveryRoots[rootIndex],
-                    EntriesExamined = examined,
-                    CandidatesFound = candidates.Count,
-                    PermissionSkips = denied,
-                    CompletedSteps = targets.Count + rootIndex + 1,
-                    TotalSteps = totalSteps
-                });
-            }
             candidates = candidates.GroupBy(candidate => candidate.Path, StringComparer.OrdinalIgnoreCase).Select(group => group.First()).ToList();
             AssignIds(candidates);
             watch.Stop();
             return Snapshot(selectedRoots == null ? new[] { "已知缓存位置" } : selectedRoots, candidates, examined, denied, watch.Elapsed, true);
-        }
-
-        private void ScanNonSystemDriveHints(string root, List<CandidateRecord> candidates, IProgress<ScanProgress> progress,
-            ScanPauseController pause, CancellationToken token, ref long examined, ref int denied, int completedSteps, int totalSteps)
-        {
-            var cacheNames = new HashSet<string>(new[]
-            {
-                "cache", "caches", "gpucache", "code cache", "shadercache", "dxcache", "glcache",
-                "nv_cache", "logs", "crashdumps", "temp", "tmp"
-            }, StringComparer.OrdinalIgnoreCase);
-            var excludedTopLevel = new HashSet<string>(new[]
-            {
-                "$RECYCLE.BIN", "System Volume Information", "Recovery", "WindowsApps", "WpSystem",
-                "Program Files", "Program Files (x86)", "SteamLibrary", "XboxGames", "Games", "ModifiableWindowsApps"
-            }, StringComparer.OrdinalIgnoreCase);
-            var stack = new Stack<KeyValuePair<string, int>>();
-            stack.Push(new KeyValuePair<string, int>(root, 0));
-            while (stack.Count > 0)
-            {
-                WaitIfPaused(pause, token);
-                token.ThrowIfCancellationRequested();
-                var current = stack.Pop();
-                if (current.Value > 3 || NativeMethods.IsReparsePoint(current.Key)) continue;
-                IEnumerable<string> entries;
-                try { entries = NativeMethods.EnumerateFileSystemEntriesLongPath(current.Key).ToArray(); }
-                catch (UnauthorizedAccessException) { denied++; continue; }
-                catch (IOException) { denied++; continue; }
-
-                foreach (var entry in entries)
-                {
-                    WaitIfPaused(pause, token);
-                    token.ThrowIfCancellationRequested();
-                    examined++;
-                    try
-                    {
-                        if (NativeMethods.IsReparsePoint(entry)) continue;
-                        if (NativeMethods.DirectoryExists(entry))
-                        {
-                            var name = Path.GetFileName(entry);
-                            if (current.Value == 0 && excludedTopLevel.Contains(name)) continue;
-                            string protectionReason;
-                            var protectedPath = _rules.IsProtectedForCleanup(entry, out protectionReason) || _rules.IsUserLibrary(entry);
-                            if (!protectedPath && cacheNames.Contains(name) && !_rules.IsBundledApplicationDependency(entry))
-                            {
-                                var localExamined = 0L;
-                                var localDenied = 0;
-                                var stats = MeasureTree(entry, token, pause, ref localExamined, ref localDenied);
-                                examined += localExamined;
-                                denied += localDenied;
-                                if (stats.SizeBytes >= 10L * 1024 * 1024)
-                                {
-                                    var found = CreateGenericDirectory(entry, name, stats);
-                                    candidates.Add(found);
-                                    if (progress != null) progress.Report(new ScanProgress
-                                    {
-                                        CurrentPath = entry, EntriesExamined = examined, CandidatesFound = candidates.Count,
-                                        PermissionSkips = denied, FoundCandidate = found, CompletedSteps = completedSteps, TotalSteps = totalSteps
-                                    });
-                                }
-                                continue;
-                            }
-                            if (!protectedPath && current.Value < 3) stack.Push(new KeyValuePair<string, int>(entry, current.Value + 1));
-                        }
-                        else if (NativeMethods.FileExists(entry))
-                        {
-                            var info = NativeMethods.GetMetadata(entry);
-                            if (info.Length < 512L * 1024 * 1024) continue;
-                            string protectionReason;
-                            var protectedFile = _rules.IsProtectedForCleanup(entry, out protectionReason) || _rules.IsUserLibrary(entry);
-                            var found = CreateLargeFile(entry, info, protectedFile, protectionReason);
-                            candidates.Add(found);
-                            if (progress != null) progress.Report(new ScanProgress
-                            {
-                                CurrentPath = entry, EntriesExamined = examined, CandidatesFound = candidates.Count,
-                                PermissionSkips = denied, FoundCandidate = found, CompletedSteps = completedSteps, TotalSteps = totalSteps
-                            });
-                        }
-                    }
-                    catch (UnauthorizedAccessException) { denied++; }
-                    catch (IOException) { denied++; }
-                }
-            }
         }
 
         private static string NormalizeDriveRoot(string path)
