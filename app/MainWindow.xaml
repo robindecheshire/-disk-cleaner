@@ -127,46 +127,7 @@
             <Setter Property="Foreground" Value="#A43D31" />
         </Style>
 
-        <Style x:Key="HomeShortcutButton" TargetType="Button">
-            <Setter Property="Width" Value="178" />
-            <Setter Property="Height" Value="48" />
-            <Setter Property="Margin" Value="0,0,8,0" />
-            <Setter Property="Padding" Value="9,5" />
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="#D5DCE6" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="ShortcutSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5">
-                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ShortcutSurface" Property="Background" Value="#F6FAFE" />
-                                <Setter TargetName="ShortcutSurface" Property="BorderBrush" Value="#9EBFDF" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ShortcutSurface" Property="Background" Value="#E8F1FB" />
-                                <Setter TargetName="ShortcutSurface" Property="BorderBrush" Value="#6E9FCC" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="ShortcutSurface" Property="BorderBrush" Value="#1769C2" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
 
-        <Style x:Key="HomeShortcutGlyph" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="Foreground" Value="#1769C2" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
 
         <Style TargetType="TextBox">
             <Setter Property="Height" Value="30" />
@@ -278,7 +239,7 @@
                         <StackPanel x:Name="NavPanel" Margin="0,10,0,0">
                             <Button Style="{StaticResource NavButtonSelected}" Tag="0" Click="Nav_Click" ToolTip="首页" AutomationProperties.Name="首页"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE80F;" /></Button>
                             <Button Style="{StaticResource NavButton}" Tag="1" Click="Nav_Click" ToolTip="快速清理" AutomationProperties.Name="快速清理"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE74D;" /></Button>
-                            <Button Style="{StaticResource NavButton}" Tag="2" Click="Nav_Click" ToolTip="深度扫盘" AutomationProperties.Name="深度扫盘"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE721;" /></Button>
+                            <Button Style="{StaticResource NavButton}" Tag="2" Click="Nav_Click" ToolTip="空间分析" AutomationProperties.Name="空间分析"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE721;" /></Button>
                             <Button Style="{StaticResource NavButton}" Tag="3" Click="Nav_Click" ToolTip="大文件与疑似项" AutomationProperties.Name="大文件与疑似项"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE8B7;" /></Button>
                             <Button Style="{StaticResource NavButton}" Tag="4" Click="Nav_Click" ToolTip="重复文件" AutomationProperties.Name="重复文件"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE8C8;" /></Button>
                             <Button Style="{StaticResource NavButton}" Tag="5" Click="Nav_Click" ToolTip="软件卸载" AutomationProperties.Name="软件卸载"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE71D;" /></Button>
@@ -291,8 +252,13 @@
                     <Grid.RowDefinitions><RowDefinition x:Name="PageHeaderRow" Height="46"/><RowDefinition Height="*"/><RowDefinition x:Name="StatusBarRow" Height="34"/></Grid.RowDefinitions>
                     <Border x:Name="PageHeader" Grid.Row="0" BorderBrush="#E1E5EB" BorderThickness="0,0,0,1" Padding="14,0">
                         <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <TextBlock x:Name="PageTitle" Text="首页" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
-                            <Button x:Name="ElevationButton" HorizontalAlignment="Right" VerticalAlignment="Center" Height="26" Padding="8,0" Margin="0" Click="ElevationButton_Click" ToolTip="点击切换到管理员权限" AutomationProperties.Name="切换到管理员权限">
+                            <StackPanel x:Name="ScanScopePanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed">
+                                <TextBlock Text="下次扫描范围" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource MutedBrush}" />
+                                <ComboBox x:Name="DriveSelector" Width="170" Height="28" SelectionChanged="DriveScope_SelectionChanged" AutomationProperties.Name="下次扫描范围" />
+                            </StackPanel>
+                            <Button x:Name="ElevationButton" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Height="26" Padding="8,0" Margin="0" Click="ElevationButton_Click" ToolTip="点击切换到管理员权限" AutomationProperties.Name="切换到管理员权限">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock x:Name="ElevationShieldGlyph" Text="&#xE83D;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
                                     <TextBlock x:Name="AdminBadge" Text="普通权限" Foreground="{StaticResource TextBrush}" FontSize="11" VerticalAlignment="Center" />
@@ -305,12 +271,11 @@
                         <TabControl.ItemContainerStyle><Style BasedOn="{StaticResource HiddenTabs}" TargetType="TabItem" /></TabControl.ItemContainerStyle>
 
                         <TabItem>
-                            <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="72"/></Grid.RowDefinitions>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <Grid Margin="24">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0" Padding="16,14">
+                                    <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" VerticalAlignment="Top">
                                         <StackPanel>
                                             <TextBlock Text="磁盘使用情况" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,0,12" />
                                             <ItemsControl x:Name="DriveGrid">
@@ -359,93 +324,44 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-                                            <Button Click="RefreshOverview_Click" HorizontalAlignment="Left" Content="刷新磁盘容量" Margin="0,2,0,0" />
+                                            <TextBlock Text="选择磁盘卡片可设置扫描范围，不会立即扫描。" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,6" />
+                                            <Button Click="RefreshOverview_Click" HorizontalAlignment="Left" Content="刷新磁盘容量" Margin="0" />
                                         </StackPanel>
                                     </Border>
 
-                                    <Border Grid.Column="1" Background="#F8F9FB" Padding="16,14">
-                                        <StackPanel>
-                                            <Grid Margin="0,0,0,10">
-                                                <StackPanel>
-                                                    <TextBlock Text="扫描目标" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-                                                    <TextBlock Text="快速扫描将检查常见、可解释的可清理位置" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" />
-                                                </StackPanel>
-                                                <Border HorizontalAlignment="Right" Background="#E7F4F2" CornerRadius="3" Padding="8,3" VerticalAlignment="Center">
-                                                    <TextBlock Text="本机就绪" Foreground="#2F777C" FontSize="11" FontWeight="SemiBold" />
-                                                </Border>
-                                            </Grid>
-                                            <Border Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
-                                                <StackPanel>
-                                                    <Border Padding="10,8" BorderBrush="#E4E8EE" BorderThickness="0,0,0,1">
-                                                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" Foreground="#4D6788" FontSize="16" VerticalAlignment="Center"/><StackPanel Grid.Column="1"><TextBlock Text="系统临时文件" Foreground="#27313D"/><TextBlock Text="Windows 临时目录与错误报告" Foreground="#7A8492" FontSize="10"/></StackPanel><TextBlock Grid.Column="2" Text="就绪" Foreground="#3E8991" FontSize="11" VerticalAlignment="Center"/></Grid>
-                                                    </Border>
-                                                    <Border Padding="10,8" Background="#FBFCFD" BorderBrush="#E4E8EE" BorderThickness="0,0,0,1">
-                                                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" Foreground="#4D6788" FontSize="16" VerticalAlignment="Center"/><StackPanel Grid.Column="1"><TextBlock Text="浏览器与应用缓存" Foreground="#27313D"/><TextBlock Text="已知且可以重新生成的缓存位置" Foreground="#7A8492" FontSize="10"/></StackPanel><TextBlock Grid.Column="2" Text="就绪" Foreground="#3E8991" FontSize="11" VerticalAlignment="Center"/></Grid>
-                                                    </Border>
-                                                    <Border Padding="10,8" BorderBrush="#E4E8EE" BorderThickness="0,0,0,1">
-                                                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" Foreground="#4D6788" FontSize="16" VerticalAlignment="Center"/><StackPanel Grid.Column="1"><TextBlock Text="旧日志与诊断数据" Foreground="#27313D"/><TextBlock Text="过期日志、崩溃转储和错误报告" Foreground="#7A8492" FontSize="10"/></StackPanel><TextBlock Grid.Column="2" Text="就绪" Foreground="#3E8991" FontSize="11" VerticalAlignment="Center"/></Grid>
-                                                    </Border>
-                                                    <Border Padding="10,8" Background="#FBFCFD">
-                                                        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" Foreground="#4D6788" FontSize="16" VerticalAlignment="Center"/><StackPanel Grid.Column="1"><TextBlock Text="回收站" Foreground="#27313D"/><TextBlock Text="仅统计；清空时需要单独确认" Foreground="#7A8492" FontSize="10"/></StackPanel><TextBlock Grid.Column="2" Text="不自动选择" Foreground="#A36A27" FontSize="11" VerticalAlignment="Center"/></Grid>
-                                                    </Border>
-                                                </StackPanel>
-                                            </Border>
-                                        </StackPanel>
-                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="24,4,0,0">
+                                        <TextBlock Text="管理本机磁盘空间" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                                        <TextBlock Text="选择磁盘和扫描方式。扫描只读取文件，不会自动删除。" Margin="0,6,0,20" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+                                        <Border Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <TextBlock Text="快速清理" FontSize="15" FontWeight="SemiBold" />
+                                                <TextBlock Text="按已知规则查找可清理的缓存和临时文件，逐项确认后才处理。" Margin="0,5,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+                                                <Button Tag="1" Click="Nav_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0" Content="前往快速清理"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <TextBlock Text="空间分析" FontSize="15" FontWeight="SemiBold" />
+                                                <TextBlock Text="盘点任何所选磁盘上的大文件和疑似缓存；结果仅供查看。" Margin="0,5,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+                                                <Button Tag="2" Click="Nav_Click" HorizontalAlignment="Left" Margin="0" Content="前往空间分析"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
+                                            <StackPanel>
+                                                <TextBlock Text="重复文件" FontSize="15" FontWeight="SemiBold" />
+                                                <TextBlock Text="对文件内容计算哈希，确认真正相同的副本。" Margin="0,5,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+                                                <Button Tag="4" Click="Nav_Click" HorizontalAlignment="Left" Margin="0" Content="查找重复文件"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
                                 </Grid>
-
-                                <Border Grid.Row="1" Background="#EEF1F5" BorderBrush="#D7DCE5" BorderThickness="0,1,0,0" Padding="16,8">
-                                    <Grid>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                            <Button Style="{StaticResource HomeShortcutButton}" Tag="2" Click="Nav_Click" AutomationProperties.Name="前往深度扫盘">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/></Grid.ColumnDefinitions>
-                                                    <Border Width="27" Height="27" Background="#E7F0FA" CornerRadius="4"><TextBlock Style="{StaticResource HomeShortcutGlyph}" Text="&#xE721;" /></Border>
-                                                    <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="深度扫盘" Foreground="#26303C" FontSize="12" FontWeight="SemiBold" />
-                                                        <TextBlock Text="逐层寻找空间占用" Foreground="#798494" FontSize="10" Margin="0,1,0,0" />
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" Foreground="#8995A5" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right" />
-                                                </Grid>
-                                            </Button>
-                                            <Button Style="{StaticResource HomeShortcutButton}" Tag="3" Click="Nav_Click" AutomationProperties.Name="前往大文件与疑似项">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/></Grid.ColumnDefinitions>
-                                                    <Border Width="27" Height="27" Background="#E7F0FA" CornerRadius="4"><TextBlock Style="{StaticResource HomeShortcutGlyph}" Text="&#xE8B7;" /></Border>
-                                                    <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="大文件" Foreground="#26303C" FontSize="12" FontWeight="SemiBold" />
-                                                        <TextBlock Text="查看疑似无用内容" Foreground="#798494" FontSize="10" Margin="0,1,0,0" />
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" Foreground="#8995A5" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right" />
-                                                </Grid>
-                                            </Button>
-                                            <Button Style="{StaticResource HomeShortcutButton}" Tag="4" Click="Nav_Click" AutomationProperties.Name="前往重复文件">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/></Grid.ColumnDefinitions>
-                                                    <Border Width="27" Height="27" Background="#E7F0FA" CornerRadius="4"><TextBlock Style="{StaticResource HomeShortcutGlyph}" Text="&#xE8C8;" /></Border>
-                                                    <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="重复文件" Foreground="#26303C" FontSize="12" FontWeight="SemiBold" />
-                                                        <TextBlock Text="按完整哈希确认" Foreground="#798494" FontSize="10" Margin="0,1,0,0" />
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Column="2" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" Foreground="#8995A5" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right" />
-                                                </Grid>
-                                            </Button>
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,2,0">
-                                            <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" Foreground="#3E8991" FontSize="13" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="只读检查，不会删除文件" Foreground="#687383" FontSize="11" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </Grid>
+                            </ScrollViewer>
                         </TabItem>
 
                         <TabItem>
                             <Grid Margin="12">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="86"/></Grid.RowDefinitions>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <TextBlock Text="扫描盘" VerticalAlignment="Center" Margin="2,0,4,0" />
-                                    <ComboBox x:Name="QuickDriveSelector" Width="118" Height="32" Margin="0,0,5,0" SelectionChanged="QuickDriveSelector_SelectionChanged" ToolTip="选择快速扫描的磁盘；非系统盘会补充浅层缓存和大文件候选" />
                                     <Button x:Name="QuickScanButton" Width="108" Height="32" Padding="6,0" Style="{StaticResource PrimaryButton}" Click="QuickScan_Click" Content="开始快速扫描" />
                                     <Button x:Name="ConservativeSelectButton" Width="108" Height="32" Padding="6,0" Click="ConservativeSelect_Click" Content="保守选择" IsEnabled="False" ToolTip="只选择高置信、可恢复且当前可处理的推荐项目" />
                                     <Button x:Name="ToggleSelectAllButton" Width="108" Height="32" Padding="6,0" Click="ToggleSelectAll_Click" Content="全部选择" IsEnabled="False" ToolTip="选择当前列表中所有可执行的项目" />
@@ -501,11 +417,9 @@
                             <Grid Margin="12">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                 <WrapPanel Margin="0,0,0,8">
-                                    <TextBlock Text="扫描范围" VerticalAlignment="Center" Margin="3" />
-                                    <ComboBox x:Name="DriveSelector" Width="190" Margin="3" />
                                     <TextBlock Text="大文件阈值" VerticalAlignment="Center" Margin="10,3,3,3" />
                                     <ComboBox x:Name="LargeThreshold" Width="96" Margin="3" SelectedIndex="1"><ComboBoxItem Tag="104857600">100 MB</ComboBoxItem><ComboBoxItem Tag="524288000">500 MB</ComboBoxItem><ComboBoxItem Tag="1073741824">1 GB</ComboBoxItem></ComboBox>
-                                    <Button Style="{StaticResource PrimaryButton}" Click="DeepScan_Click" Content="开始深度扫描" />
+                                    <Button Style="{StaticResource PrimaryButton}" Click="DeepScan_Click" Content="开始空间分析" />
                                     <Button Click="PauseScan_Click" Content="暂停/继续" /><Button Click="CancelScan_Click" Content="取消" />
                                 </WrapPanel>
                                 <DataGrid x:Name="DeepGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" MouseDoubleClick="OpenSelectedPath_Click">
@@ -527,7 +441,7 @@
                         <TabItem>
                             <Grid Margin="12">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <WrapPanel Margin="0,0,0,8"><TextBlock Text="只检查 ≥ 50 MB 文件；会读取内容并计算 SHA-256" VerticalAlignment="Center" Margin="3"/><Button Style="{StaticResource PrimaryButton}" Click="DuplicateScan_Click" Content="开始重复文件扫描"/><Button Click="PauseScan_Click" Content="暂停/继续"/><Button Click="CancelScan_Click" Content="取消"/></WrapPanel>
+                                <WrapPanel Margin="0,0,0,8"><TextBlock Text="按设置中的最小大小过滤，再用 SHA-256 验证内容" VerticalAlignment="Center" Margin="3"/><Button Style="{StaticResource PrimaryButton}" Click="DuplicateScan_Click" Content="开始重复文件扫描"/><Button Click="PauseScan_Click" Content="暂停/继续"/><Button Click="CancelScan_Click" Content="取消"/></WrapPanel>
                                 <DataGrid x:Name="DuplicateGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionChanged="DuplicateGrid_SelectionChanged">
                                     <DataGrid.Columns><DataGridTextColumn Header="潜在空间" Binding="{Binding SizeDisplay}" Width="100"/><DataGridTextColumn Header="副本数量" Binding="{Binding Paths.Count}" Width="80"/><DataGridTextColumn Header="证据" Binding="{Binding Evidence}" Width="290"/><DataGridTextColumn Header="首个路径" Binding="{Binding Path}" Width="*"/></DataGrid.Columns>
                                 </DataGrid>
