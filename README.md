@@ -1,13 +1,13 @@
-# Disk Cleaner Skill
+# Disk Cleanup Assistant
 
-[![Version](https://img.shields.io/badge/version-1.00.1--beta-blue.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0--beta.1-blue.svg)](./CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 
 > ⚠️ **Disclaimer — please read first:** This project was primarily developed with AI assistance and has not undergone a complete human security audit. Use it only after understanding the source code, the identity of each cleanup candidate, and the consequences of deletion. Back up important data separately.
 
 ## Windows Desktop App: Disk Cleanup Assistant
 
-This repository includes a standalone C# WPF desktop application, Disk Cleanup Assistant. It targets `.NET Framework 4.8`. Scanning, rule evaluation, and cleanup run entirely on your computer, without online AI APIs or telemetry. All candidates are unchecked by default. Standard cleanup sends files to the Recycle Bin; permanent deletion and emptying the Recycle Bin each require two consecutive confirmations.
+This repository includes a standalone C# WPF desktop application, Disk Cleanup Assistant. It targets `.NET Framework 4.8`. Scanning, rule evaluation, and cleanup run entirely on your computer, without online AI APIs or telemetry. The app follows the Windows display language (Simplified Chinese or English). Scan modes share one drive selector and exclude unverified streamed drives. All candidates are unchecked by default. Standard cleanup sends files to the Recycle Bin; permanent deletion and emptying the Recycle Bin each require two consecutive confirmations.
 
 Build locally:
 

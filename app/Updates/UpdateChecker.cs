@@ -26,9 +26,26 @@ namespace DiskCleanupAssistant.Updates
 
     public sealed class UpdateChecker
     {
-        public const string ManifestUrl = "https://github.com/PCLGO/-disk-cleaner/releases/latest/download/latest.json";
+        public const string ManifestUrl = "https://github.com/robindecheshire/-disk-cleaner/releases/latest/download/latest.json";
         private static readonly string PublicKeyXml = LoadPublicKey();
-        public bool IsConfigured { get { return !string.IsNullOrWhiteSpace(PublicKeyXml) && !PublicKeyXml.StartsWith("REPLACE_", StringComparison.Ordinal); } }
+        private static readonly bool VerificationKeyConfigured = HasVerificationKey(PublicKeyXml);
+        public bool IsConfigured { get { return VerificationKeyConfigured; } }
+
+        internal static bool HasVerificationKey(string keyXml)
+        {
+            if (string.IsNullOrWhiteSpace(keyXml) || keyXml.StartsWith("REPLACE_", StringComparison.Ordinal)) return false;
+            try
+            {
+                using (var rsa = new RSACryptoServiceProvider())
+                {
+                    rsa.PersistKeyInCsp = false;
+                    rsa.FromXmlString(keyXml);
+                    return rsa.PublicOnly && rsa.KeySize >= 2048;
+                }
+            }
+            catch (CryptographicException) { return false; }
+            catch (System.Xml.XmlException) { return false; }
+        }
 
         public async Task<UpdateManifest> CheckAsync(CancellationToken token)
         {

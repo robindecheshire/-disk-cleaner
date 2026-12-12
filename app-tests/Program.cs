@@ -512,7 +512,12 @@ namespace DiskCleanupAssistant.Tests
 
         private static void PlaceholderUpdateKeyDisablesChecks()
         {
-            Assert(!new UpdateChecker().IsConfigured, "占位公钥不应启用联网更新检查");
+            Assert(!UpdateChecker.HasVerificationKey("REPLACE_WITH_RELEASE_PUBLIC_KEY") &&
+                !UpdateChecker.HasVerificationKey(null), "占位或缺失公钥不应启用联网更新检查");
+            if (string.Equals(Environment.GetEnvironmentVariable("DISKCLEANER_EXPECT_VERIFICATION_KEY"), "1", StringComparison.Ordinal))
+                Assert(new UpdateChecker().IsConfigured, "签名构建必须内嵌可验证更新清单的正式公钥");
+            else
+                Assert(!new UpdateChecker().IsConfigured, "未签名的测试构建不应启用联网更新检查");
         }
 
         private static void LongPathEnumeration()

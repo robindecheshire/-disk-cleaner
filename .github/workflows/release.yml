@@ -10,24 +10,30 @@ permissions:
 jobs:
   release:
     runs-on: windows-2022
-    env:
-      SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
-      SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
-      UPDATE_RSA_PRIVATE_KEY_XML_BASE64: ${{ secrets.UPDATE_RSA_PRIVATE_KEY_XML_BASE64 }}
     steps:
       - uses: actions/checkout@v4
       - name: Refuse unsigned public releases
+        env:
+          SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
+          UPDATE_RSA_PRIVATE_KEY_XML_BASE64: ${{ secrets.UPDATE_RSA_PRIVATE_KEY_XML_BASE64 }}
         shell: powershell
         run: |
           if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERT_BASE64)) { throw 'A trusted code-signing certificate is required for public releases.' }
           if ([string]::IsNullOrWhiteSpace($env:UPDATE_RSA_PRIVATE_KEY_XML_BASE64)) { throw 'The update-manifest RSA private key is required for public releases.' }
       - name: Inject update verification public key
+        env:
+          UPDATE_RSA_PRIVATE_KEY_XML_BASE64: ${{ secrets.UPDATE_RSA_PRIVATE_KEY_XML_BASE64 }}
         shell: powershell
         run: .\tools\Prepare-ReleaseKey.ps1 -PrivateKeyXmlBase64 $env:UPDATE_RSA_PRIVATE_KEY_XML_BASE64 -OutputPath .\app\Updates\release-public-key.xml
       - name: Build and test
+        env:
+          DISKCLEANER_EXPECT_VERIFICATION_KEY: '1'
         shell: powershell
         run: .\build.ps1 -Configuration Release
       - name: Authenticode sign executable
+        env:
+          SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
         shell: powershell
         run: |
           $certPath = Join-Path $env:RUNNER_TEMP 'release-signing.pfx'
@@ -42,6 +48,8 @@ jobs:
           $hash = (Get-FileHash .\artifacts\DiskCleanupAssistant.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           [IO.File]::WriteAllText((Resolve-Path .\artifacts).Path + '\DiskCleanupAssistant.exe.sha256', "$hash  DiskCleanupAssistant.exe`n", [Text.Encoding]::ASCII)
       - name: Create independently signed update manifest
+        env:
+          UPDATE_RSA_PRIVATE_KEY_XML_BASE64: ${{ secrets.UPDATE_RSA_PRIVATE_KEY_XML_BASE64 }}
         shell: powershell
         run: |
           $displayVersion = '${{ github.ref_name }}'.TrimStart('v')
@@ -53,6 +61,7 @@ jobs:
         with:
           fail_on_unmatched_files: true
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             artifacts/DiskCleanupAssistant.exe
             artifacts/DiskCleanupAssistant.exe.sha256
