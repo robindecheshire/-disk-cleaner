@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using DiskCleanupAssistant.Cleanup;
 using DiskCleanupAssistant.Models;
 using DiskCleanupAssistant.Rules;
@@ -43,10 +45,65 @@ namespace DiskCleanupAssistant.Tests
             Run("未注入公钥时更新检查安全禁用", PlaceholderUpdateKeyDisablesChecks);
             Run("Win32枚举可处理超过260字符的路径", LongPathEnumeration);
             Run("占用中的文件会被跳过", LockedCandidateIsSkipped);
+            Run("取消提权仍保留已完成的普通清理结果", DeclinedElevationPreservesNormalResults);
+            Run("仅提权项目在取消授权后均记为跳过", DeclinedElevationSkipsElevatedOnly);
+            Run("非取消的提权错误不会标为用户跳过", ElevationFailureIsNotCancellation);
             Run("包含占用文件的目录会被跳过", DirectoryWithLockedFileIsSkipped);
 
             Console.WriteLine("通过: " + _passed + "  失败: " + _failed);
             return _failed == 0 ? 0 : 1;
+        }
+
+        private static void DeclinedElevationPreservesNormalResults()
+        {
+            var normal = new List<CandidateRecord> { new CandidateRecord { Path = "normal" } };
+            var elevated = new List<CandidateRecord> { new CandidateRecord { Path = "admin", SizeBytes = 42 } };
+            var success = new ActionResult { Path = "normal", Status = ActionStatus.Success };
+            var normalCompleted = false;
+            var results = CleanupExecutor.ExecuteBatchesAsync(normal, elevated,
+                batch =>
+                {
+                    Assert(batch == normal, "普通批次错误");
+                    normalCompleted = true;
+                    return Task.FromResult(new List<ActionResult> { success });
+                },
+                batch =>
+                {
+                    Assert(normalCompleted && batch == elevated, "普通批次应先完成");
+                    return Task.FromException<List<ActionResult>>(new Win32Exception(1223));
+                }).GetAwaiter().GetResult();
+            Assert(results.Count == 2 && results[0] == success, "已完成的普通批次结果丢失");
+            Assert(results[1].Path == "admin" && results[1].Status == ActionStatus.Skipped &&
+                   results[1].EstimatedBytes == 42 && results[1].Message.Contains("取消管理员授权"),
+                "提权项目未记录为跳过");
+        }
+
+        private static void DeclinedElevationSkipsElevatedOnly()
+        {
+            var elevated = new List<CandidateRecord>
+            {
+                new CandidateRecord { Path = "admin1" },
+                new CandidateRecord { Path = "admin2" }
+            };
+            var results = CleanupExecutor.ExecuteBatchesAsync(new List<CandidateRecord>(), elevated,
+                batch => throw new InvalidOperationException("空批次不应被执行"),
+                batch => Task.FromException<List<ActionResult>>(new Win32Exception(1223))).GetAwaiter().GetResult();
+            Assert(results.Count == 2 && results.All(result => result.Status == ActionStatus.Skipped) &&
+                   results.Select(result => result.Path).SequenceEqual(elevated.Select(item => item.Path)),
+                "未逐项记录取消授权的目标");
+        }
+
+        private static void ElevationFailureIsNotCancellation()
+        {
+            try
+            {
+                CleanupExecutor.ExecuteBatchesAsync(new List<CandidateRecord>(),
+                    new List<CandidateRecord> { new CandidateRecord { Path = "admin" } },
+                    batch => throw new InvalidOperationException("空批次不应被执行"),
+                    batch => Task.FromException<List<ActionResult>>(new Win32Exception(5))).GetAwaiter().GetResult();
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 5) { return; }
+            Assert(false, "拒绝访问不应按取消授权处理");
         }
 
         private static void RulesLoad()
