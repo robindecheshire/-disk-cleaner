@@ -330,13 +330,14 @@ namespace DiskCleanupAssistant
 
             SetBusy(true, permanent ? "正在再次复核并永久删除已选项目…" : "正在即时复核并处理已选项目…");
             var before = TotalFreeBytes();
-            var results = new List<ActionResult>();
             try
             {
-                var normal = selected.Where(c => !c.RequiresElevation || CleanupExecutor.IsAdministrator()).ToList();
-                var elevated = selected.Where(c => c.RequiresElevation && !CleanupExecutor.IsAdministrator()).ToList();
-                if (normal.Count > 0) results.AddRange(await _cleanupExecutor.ExecuteAsync(normal, CancellationToken.None));
-                if (elevated.Count > 0) results.AddRange(await ElevatedPipeProtocol.ExecuteElevatedAsync(elevated, CancellationToken.None));
+                var isAdministrator = CleanupExecutor.IsAdministrator();
+                var normal = selected.Where(c => !c.RequiresElevation || isAdministrator).ToList();
+                var elevated = selected.Where(c => c.RequiresElevation && !isAdministrator).ToList();
+                var results = await CleanupExecutor.ExecuteBatchesAsync(normal, elevated,
+                    batch => _cleanupExecutor.ExecuteAsync(batch, CancellationToken.None),
+                    batch => ElevatedPipeProtocol.ExecuteElevatedAsync(batch, CancellationToken.None));
                 _store.AppendResults(results);
                 LoadHistory();
                 var after = TotalFreeBytes();
@@ -354,7 +355,6 @@ namespace DiskCleanupAssistant
                 MessageBox.Show(StatusText.Text + "\n\n详细结果已写入“清理记录”。", "清理完成", MessageBoxButton.OK,
                     failed > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
             }
-            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { StatusText.Text = "用户取消了管理员授权，未处理需要提权的项目。"; }
             catch (Exception ex) { ShowError("清理执行失败", ex); }
             finally
             {
