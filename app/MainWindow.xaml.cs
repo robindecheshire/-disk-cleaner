@@ -34,10 +34,12 @@ namespace DiskCleanupAssistant
         private readonly LocalDataStore _store = new LocalDataStore();
         private readonly UpdateChecker _updateChecker = new UpdateChecker();
         private readonly ObservableCollection<CandidateRecord> _candidates = new ObservableCollection<CandidateRecord>();
+        private readonly ObservableCollection<CandidateRecord> _inventory = new ObservableCollection<CandidateRecord>();
+        private HashSet<string> _quickResultRoots;
         private readonly ObservableCollection<CandidateRecord> _duplicates = new ObservableCollection<CandidateRecord>();
         private readonly ObservableCollection<InstalledAppRecord> _apps = new ObservableCollection<InstalledAppRecord>();
         private readonly ObservableCollection<CleanupHistoryEntry> _history = new ObservableCollection<CleanupHistoryEntry>();
-        private readonly string[] _titles = { "首页", "快速清理", "深度扫盘", "大文件与疑似项", "重复文件", "软件卸载", "清理记录", "设置" };
+        private readonly string[] _titles = { "首页", "快速清理", "空间分析", "大文件与疑似项", "重复文件", "软件卸载", "清理记录", "设置" };
         private CancellationTokenSource _scanCancellation;
         private ScanPauseController _scanPause;
         private ICollectionView _largeView;
@@ -53,11 +55,11 @@ namespace DiskCleanupAssistant
             _duplicateScanner = new DuplicateScanner(_ruleEngine);
             _cleanupExecutor = new CleanupExecutor(_ruleEngine);
             CandidateGrid.ItemsSource = _candidates;
-            DeepGrid.ItemsSource = _candidates;
+            DeepGrid.ItemsSource = _inventory;
             DuplicateGrid.ItemsSource = _duplicates;
             AppsGrid.ItemsSource = _apps;
             HistoryGrid.ItemsSource = _history;
-            _largeView = new ListCollectionView(_candidates);
+            _largeView = new ListCollectionView(_inventory);
             _largeView.Filter = IsLargeOrResidual;
             LargeGrid.ItemsSource = _largeView;
             _appsView = CollectionViewSource.GetDefaultView(_apps);
@@ -90,7 +92,7 @@ namespace DiskCleanupAssistant
 
         private async void QuickScan_Click(object sender, RoutedEventArgs e)
         {
-            await StartQuickScanAsync(SelectedQuickRoots());
+            await StartQuickScanAsync(SelectedRoots());
         }
 
         private void DriveCard_Click(object sender, MouseButtonEventArgs e)
@@ -99,15 +101,24 @@ namespace DiskCleanupAssistant
             var card = sender as Border;
             var root = card == null ? null : Convert.ToString(card.Tag);
             if (string.IsNullOrWhiteSpace(root)) return;
-            SelectDriveChoice(QuickDriveSelector, root);
+            SelectDriveChoice(DriveSelector, root);
             NavigateToPage(1);
             StatusText.Text = "已选择 " + root + "；点击“开始快速扫描”后进行只读扫描。";
         }
 
-        private void QuickDriveSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void DriveScope_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            var choice = QuickDriveSelector.SelectedItem as DriveChoice;
-            UpdateDriveCardSelection(choice == null ? Enumerable.Empty<string>() : choice.Roots);
+            if (DriveGrid == null || QuickScanButton == null) return;
+            var roots = SelectedRoots();
+            UpdateDriveCardSelection(roots);
+            UpdateSelectionControls();
+            if (roots.Count > 0 && _quickResultRoots != null && !_quickResultRoots.SetEquals(roots))
+                StatusText.Text = "扫描范围已变更。请重新快速扫描，再处理这个范围的候选。";
+        }
+
+        private bool QuickResultsMatchScope()
+        {
+            return _quickResultRoots != null && _quickResultRoots.SetEquals(SelectedRoots());
         }
 
         private async Task StartQuickScanAsync(List<string> roots)
@@ -117,8 +128,12 @@ namespace DiskCleanupAssistant
             PageTabs.SelectedIndex = 1;
             PageTitle.Text = _titles[1];
             SetSelectedNavigation(1);
-            await RunScanAsync((token, pause) => _scanner.QuickScanAsync(roots, CreateProgress(_candidates), pause, token),
-                "正在扫描所选磁盘的已知垃圾与缓存…");
+            _quickResultRoots = null;
+            if (await RunScanAsync(_candidates,
+                (token, pause) => _scanner.QuickScanAsync(roots, CreateProgress(_candidates), pause, token),
+                "正在扫描所选磁盘的已知垃圾与缓存…"))
+                _quickResultRoots = new HashSet<string>(roots, StringComparer.OrdinalIgnoreCase);
+            UpdateSelectionControls();
         }
 
         private async void DeepScan_Click(object sender, RoutedEventArgs e)
@@ -127,7 +142,9 @@ namespace DiskCleanupAssistant
             var roots = SelectedRoots();
             if (roots.Count == 0) { MessageBox.Show("没有可扫描的本地磁盘。", "磁盘清理助手"); return; }
             var threshold = SelectedLong(LargeThreshold, _settings.LargeFileThresholdBytes);
-            await RunScanAsync((token, pause) => _scanner.DeepScanAsync(roots, threshold, CreateProgress(_candidates), pause, token), "正在深度扫描；候选会持续显示…");
+            await RunScanAsync(_inventory,
+                (token, pause) => _scanner.DeepScanAsync(roots, threshold, CreateProgress(_inventory), pause, token),
+                "正在分析空间占用；结果只供查看…");
         }
 
         private async void DuplicateScan_Click(object sender, RoutedEventArgs e)
@@ -152,7 +169,8 @@ namespace DiskCleanupAssistant
             finally { DisposeScanControl(); SetBusy(false, null); }
         }
 
-        private async Task<bool> RunScanAsync(Func<CancellationToken, ScanPauseController, Task<ScanSnapshot>> action, string message)
+        private async Task<bool> RunScanAsync(ObservableCollection<CandidateRecord> target,
+            Func<CancellationToken, ScanPauseController, Task<ScanSnapshot>> action, string message)
         {
             SetBusy(true, message);
             _scanCancellation = new CancellationTokenSource();
@@ -160,26 +178,26 @@ namespace DiskCleanupAssistant
             ScanProgressBar.IsIndeterminate = false;
             ScanProgressBar.Maximum = 100;
             ScanProgressBar.Value = 0;
-            _candidates.Clear();
-            UpdateQuickSummary();
+            target.Clear();
+            if (ReferenceEquals(target, _candidates)) UpdateQuickSummary();
             UpdateSelectionControls();
             var completed = false;
             try
             {
                 var snapshot = await action(_scanCancellation.Token, _scanPause);
-                ReplaceCollection(_candidates, snapshot.Candidates);
-                foreach (var candidate in _candidates) HookCandidate(candidate);
-                _largeView.Refresh();
-                UpdateQuickSummary();
-                if (snapshot.Candidates.Count > 0)
+                ReplaceCollection(target, snapshot.Candidates);
+                if (ReferenceEquals(target, _candidates))
                 {
-                    CandidateGrid.SelectedIndex = 0;
-                    CandidateGrid.ScrollIntoView(snapshot.Candidates[0]);
+                    foreach (var candidate in _candidates) HookCandidate(candidate);
+                    UpdateQuickSummary();
+                    if (snapshot.Candidates.Count > 0)
+                    {
+                        CandidateGrid.SelectedIndex = 0;
+                        CandidateGrid.ScrollIntoView(snapshot.Candidates[0]);
+                    }
+                    else ShowCandidateDetails(null);
                 }
-                else
-                {
-                    ShowCandidateDetails(null);
-                }
+                else _largeView.Refresh();
                 _store.SaveSnapshot(snapshot);
                 StatusText.Text = string.Format("扫描完成：发现 {0} 项，检查 {1:N0} 项，权限跳过 {2} 项，耗时 {3:0.0} 秒。所有候选默认未选择。",
                     snapshot.Candidates.Count, snapshot.EntriesExamined, snapshot.PermissionSkips, snapshot.ElapsedSeconds);
@@ -282,11 +300,12 @@ namespace DiskCleanupAssistant
             var scanning = _scanCancellation != null;
 
             QuickScanButton.Content = hasCandidates ? "重新扫描" : "开始快速扫描";
+            var actionable = !_busy && QuickResultsMatchScope();
             QuickScanButton.IsEnabled = !_busy;
-            ConservativeSelectButton.IsEnabled = hasCandidates && !_busy;
-            ToggleSelectAllButton.IsEnabled = selectable.Count > 0 && !_busy;
+            ConservativeSelectButton.IsEnabled = hasCandidates && actionable;
+            ToggleSelectAllButton.IsEnabled = selectable.Count > 0 && actionable;
             ToggleSelectAllButton.Content = allSelected ? "取消全选" : "全部选择";
-            CleanSelectedButton.IsEnabled = selectedCount > 0 && !_busy;
+            CleanSelectedButton.IsEnabled = selectedCount > 0 && actionable;
             CleanSelectedButton.Content = selectedCount > 0 ? "清理已选(" + selectedCount + ")" : "清理已选";
             QuickCancelScanButton.Visibility = scanning ? Visibility.Visible : Visibility.Collapsed;
 
@@ -307,6 +326,11 @@ namespace DiskCleanupAssistant
         private async Task ExecuteSelectedAsync(bool permanent)
         {
             if (_busy) return;
+            if (!QuickResultsMatchScope())
+            {
+                StatusText.Text = "请在当前磁盘范围完成快速扫描后再执行清理。";
+                return;
+            }
             var selected = _candidates.Where(c => c.IsSelected).ToList();
             if (selected.Count == 0) { MessageBox.Show("请先查看说明并主动选择候选项。", "没有已选项目"); return; }
             var unsupported = selected.Where(c => c.RecommendedAction != ActionKind.Recycle && (!(!permanent && c.RecommendedAction == ActionKind.OfficialTool))).ToList();
@@ -510,8 +534,7 @@ namespace DiskCleanupAssistant
             var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
             var systemRoot = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
             PopulateDriveSelector(DriveSelector, drives, systemRoot);
-            PopulateDriveSelector(QuickDriveSelector, drives, systemRoot);
-            UpdateDriveCardSelection(SelectedQuickRoots());
+            UpdateDriveCardSelection(SelectedRoots());
         }
 
         private void UpdateDriveCardSelection(IEnumerable<string> roots)
@@ -526,11 +549,12 @@ namespace DiskCleanupAssistant
         private static void PopulateDriveSelector(ComboBox selector, IReadOnlyList<DriveInfo> drives, string defaultRoot)
         {
             var previous = selector.SelectedItem as DriveChoice;
-            var previousRoot = previous != null && previous.Roots.Count == 1 ? previous.Roots[0] : null;
+            var previousRoot = previous != null && !previous.IsAll && previous.Roots.Count == 1 ? previous.Roots[0] : null;
             selector.Items.Clear();
             selector.Items.Add(new DriveChoice
             {
                 Label = "所有本地磁盘",
+                IsAll = true,
                 Roots = drives.Select(drive => drive.RootDirectory.FullName).ToList()
             });
             foreach (var drive in drives)
@@ -539,15 +563,16 @@ namespace DiskCleanupAssistant
                     Label = drive.Name + (string.IsNullOrWhiteSpace(drive.VolumeLabel) ? string.Empty : "  " + drive.VolumeLabel),
                     Roots = new List<string> { drive.RootDirectory.FullName }
                 });
+            if (previous != null && previous.IsAll) selector.SelectedIndex = 0;
             if (!string.IsNullOrWhiteSpace(previousRoot))
             {
-                var match = selector.Items.Cast<DriveChoice>().FirstOrDefault(choice => choice.Roots.Count == 1 &&
+                var match = selector.Items.Cast<DriveChoice>().FirstOrDefault(choice => !choice.IsAll && choice.Roots.Count == 1 &&
                     string.Equals(choice.Roots[0], previousRoot, StringComparison.OrdinalIgnoreCase));
                 selector.SelectedItem = match;
             }
             if (selector.SelectedIndex < 0 && !string.IsNullOrWhiteSpace(defaultRoot))
             {
-                var defaultChoice = selector.Items.Cast<DriveChoice>().FirstOrDefault(choice => choice.Roots.Count == 1 &&
+                var defaultChoice = selector.Items.Cast<DriveChoice>().FirstOrDefault(choice => !choice.IsAll && choice.Roots.Count == 1 &&
                     string.Equals(choice.Roots[0], defaultRoot, StringComparison.OrdinalIgnoreCase));
                 selector.SelectedItem = defaultChoice;
             }
@@ -556,7 +581,7 @@ namespace DiskCleanupAssistant
 
         private static void SelectDriveChoice(ComboBox selector, string root)
         {
-            var match = selector.Items.Cast<DriveChoice>().FirstOrDefault(choice => choice.Roots.Count == 1 &&
+            var match = selector.Items.Cast<DriveChoice>().FirstOrDefault(choice => !choice.IsAll && choice.Roots.Count == 1 &&
                 string.Equals(choice.Roots[0], root, StringComparison.OrdinalIgnoreCase));
             if (match != null) selector.SelectedItem = match;
         }
@@ -564,12 +589,6 @@ namespace DiskCleanupAssistant
         private List<string> SelectedRoots()
         {
             var choice = DriveSelector.SelectedItem as DriveChoice;
-            return choice == null ? new List<string>() : choice.Roots;
-        }
-
-        private List<string> SelectedQuickRoots()
-        {
-            var choice = QuickDriveSelector.SelectedItem as DriveChoice;
             return choice == null ? new List<string>() : choice.Roots;
         }
 
@@ -604,7 +623,7 @@ namespace DiskCleanupAssistant
             try
             {
                 var residuals = await _appsProvider.FindResidualsAsync(app, CancellationToken.None);
-                foreach (var item in residuals) _candidates.Add(item);
+                foreach (var item in residuals) _inventory.Add(item);
                 _largeView.Refresh();
                 PageTabs.SelectedIndex = 3;
                 PageTitle.Text = _titles[3];
@@ -721,6 +740,7 @@ namespace DiskCleanupAssistant
             _busy = value;
             ScanProgressBar.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             ElevationButton.IsEnabled = !value;
+            DriveSelector.IsEnabled = !value;
             if (value)
             {
                 ScanProgressBar.IsIndeterminate = true;
@@ -757,6 +777,7 @@ namespace DiskCleanupAssistant
             }
 
             SettingsNavButton.Style = (Style)FindResource(index == 7 ? "NavButtonSelected" : "NavButton");
+            ScanScopePanel.Visibility = index == 1 || index == 2 || index == 4 ? Visibility.Visible : Visibility.Collapsed;
             PageHeader.Visibility = index == 0 ? Visibility.Collapsed : Visibility.Visible;
             PageHeaderRow.Height = index == 0 ? new GridLength(0) : new GridLength(46);
             StatusBar.Visibility = index == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -794,7 +815,7 @@ namespace DiskCleanupAssistant
 
         private sealed class DriveChoice
         {
-            public string Label { get; set; } public List<string> Roots { get; set; }
+            public string Label { get; set; } public List<string> Roots { get; set; } public bool IsAll { get; set; }
             public override string ToString() { return Label; }
         }
     }
