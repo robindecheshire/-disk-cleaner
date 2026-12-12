@@ -28,6 +28,7 @@ namespace DiskCleanupAssistant.Tests
             Run("近期内容不会让明确缓存目录从快速扫描消失", WholeRootCacheIsReported);
             Run("快速扫描进度按规则数量真实推进", QuickScanReportsProgress);
             Run("快速扫描严格遵守所选磁盘", QuickScanHonorsSelectedDrive);
+            Run("未知大文件只进入空间分析", UnknownLargeFileIsInventoryOnly);
             Run("规则族可以展开多配置与通配目录", RuleFamiliesExpandProfiles);
             Run("关联软件运行时缓存不会进入保守选择", RunningOwnerBlocksConservativeSelection);
             Run("系统和仓库路径受保护", ProtectedPaths);
@@ -173,6 +174,28 @@ namespace DiskCleanupAssistant.Tests
                 var excluded = scanner.QuickScanAsync(new[] { "Z:\\" }, null, null, CancellationToken.None).GetAwaiter().GetResult();
                 Assert(included.Candidates.Count == 1, "所选磁盘上的规则候选没有被扫描");
                 Assert(excluded.Candidates.Count == 0, "未选择磁盘上的规则候选仍被扫描");
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        private static void UnknownLargeFileIsInventoryOnly()
+        {
+            var root = NewTempDirectory();
+            try
+            {
+                var knownCache = Directory.CreateDirectory(Path.Combine(root, "known-cache")).FullName;
+                File.WriteAllBytes(Path.Combine(knownCache, "cache.bin"), new byte[32]);
+                var unknown = Path.Combine(root, "unknown.bin");
+                File.WriteAllBytes(unknown, new byte[8192]);
+                var scanner = new CandidateScanner(new RuleEngine(new[] { CacheRule("scope-test", knownCache) }));
+                var quick = scanner.QuickScanAsync(new[] { Path.GetPathRoot(root) }, null, null, CancellationToken.None)
+                    .GetAwaiter().GetResult();
+                var inventory = scanner.DeepScanAsync(new[] { root }, 4096, null, CancellationToken.None)
+                    .GetAwaiter().GetResult();
+                Assert(quick.Candidates.Count == 1 && string.Equals(quick.Candidates[0].Path, knownCache, StringComparison.OrdinalIgnoreCase),
+                    "快速清理应只返回明确规则命中的路径");
+                Assert(inventory.Candidates.Any(item => string.Equals(item.Path, unknown, StringComparison.OrdinalIgnoreCase) &&
+                    item.RecommendedAction == ActionKind.OpenLocation), "未知大文件应可查看，但不提供删除动作");
             }
             finally { Directory.Delete(root, true); }
         }
