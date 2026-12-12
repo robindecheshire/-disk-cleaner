@@ -60,17 +60,43 @@ namespace DiskCleanupAssistant.Rules
 
         private static string ExpandVariables(string template)
         {
-            var value = template ?? string.Empty;
-            value = value.Replace("{TEMP}", Environment.GetEnvironmentVariable("TEMP") ?? string.Empty);
-            value = value.Replace("{WINDOWS}", Environment.GetFolderPath(Environment.SpecialFolder.Windows));
-            value = value.Replace("{LOCALAPPDATA}", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-            value = value.Replace("{APPDATA}", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
-            value = value.Replace("{PROGRAMDATA}", Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));
-            value = value.Replace("{USERPROFILE}", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-            value = value.Replace("{SYSTEMDRIVE}", Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) == null
-                ? "C:"
-                : Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)).TrimEnd(Path.DirectorySeparatorChar));
-            return Environment.ExpandEnvironmentVariables(value);
+            return ExpandRulePath(template, name =>
+            {
+                switch (name)
+                {
+                    case "TEMP": return Environment.GetEnvironmentVariable("TEMP");
+                    case "WINDOWS": return Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                    case "LOCALAPPDATA": return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    case "APPDATA": return Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                    case "PROGRAMDATA": return Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+                    case "USERPROFILE": return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                    case "SYSTEMDRIVE":
+                        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                        var root = string.IsNullOrWhiteSpace(windows) ? null : Path.GetPathRoot(windows);
+                        return root == null ? null : root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    default: return null;
+                }
+            });
+        }
+
+        internal static string ExpandRulePath(string template, Func<string, string> resolveFolder)
+        {
+            if (string.IsNullOrWhiteSpace(template)) return string.Empty;
+            var unresolved = false;
+            var expanded = Regex.Replace(template, @"\{([A-Z]+)\}|%([^%]+)%", match =>
+            {
+                var value = match.Groups[1].Success
+                    ? resolveFolder(match.Groups[1].Value)
+                    : Environment.GetEnvironmentVariable(match.Groups[2].Value);
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    unresolved = true;
+                    return string.Empty;
+                }
+                return value;
+            });
+            if (unresolved || !Regex.IsMatch(expanded, @"^[A-Za-z]:[\\/]")) return string.Empty;
+            return expanded;
         }
 
         private static IEnumerable<string> ExpandWildcardPath(string pattern)
@@ -86,7 +112,7 @@ namespace DiskCleanupAssistant.Rules
             var segmentStart = pattern.LastIndexOf(Path.DirectorySeparatorChar, wildcardIndex);
             if (segmentStart < 0) yield break;
             var segmentEnd = pattern.IndexOf(Path.DirectorySeparatorChar, wildcardIndex);
-            var parent = pattern.Substring(0, segmentStart);
+            var parent = pattern.Substring(0, segmentStart + 1);
             var segment = segmentEnd < 0
                 ? pattern.Substring(segmentStart + 1)
                 : pattern.Substring(segmentStart + 1, segmentEnd - segmentStart - 1);
