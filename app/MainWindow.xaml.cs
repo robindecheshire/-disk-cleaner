@@ -35,7 +35,9 @@ namespace DiskCleanupAssistant
         private readonly UpdateChecker _updateChecker = new UpdateChecker();
         private readonly ObservableCollection<CandidateRecord> _candidates = new ObservableCollection<CandidateRecord>();
         private readonly ObservableCollection<CandidateRecord> _inventory = new ObservableCollection<CandidateRecord>();
-        private HashSet<string> _quickResultRoots;
+        private Dictionary<string, string> _quickResultVolumes;
+        private ICollectionView _candidateView;
+        private bool _candidateSummaryQueued;
         private readonly ObservableCollection<CandidateRecord> _duplicates = new ObservableCollection<CandidateRecord>();
         private readonly ObservableCollection<InstalledAppRecord> _apps = new ObservableCollection<InstalledAppRecord>();
         private readonly ObservableCollection<CleanupHistoryEntry> _history = new ObservableCollection<CleanupHistoryEntry>();
@@ -54,7 +56,13 @@ namespace DiskCleanupAssistant
             _scanner = new CandidateScanner(_ruleEngine);
             _duplicateScanner = new DuplicateScanner(_ruleEngine);
             _cleanupExecutor = new CleanupExecutor(_ruleEngine);
-            CandidateGrid.ItemsSource = _candidates;
+            var candidateView = new ListCollectionView(_candidates);
+            candidateView.Filter = FilterCandidate;
+            candidateView.SortDescriptions.Add(new SortDescription("SizeBytes", ListSortDirection.Descending));
+            candidateView.LiveFilteringProperties.Add(nameof(CandidateRecord.IsSelected));
+            if (candidateView.CanChangeLiveFiltering) candidateView.IsLiveFiltering = true;
+            _candidateView = candidateView;
+            CandidateGrid.ItemsSource = _candidateView;
             DeepGrid.ItemsSource = _inventory;
             DuplicateGrid.ItemsSource = _duplicates;
             AppsGrid.ItemsSource = _apps;
@@ -112,13 +120,15 @@ namespace DiskCleanupAssistant
             var roots = SelectedRoots();
             UpdateDriveCardSelection(roots);
             UpdateSelectionControls();
-            if (roots.Count > 0 && _quickResultRoots != null && !_quickResultRoots.SetEquals(roots))
+            if (roots.Count > 0 && _quickResultVolumes != null && !QuickResultsMatchScope())
                 StatusText.Text = "扫描范围已变更。请重新快速扫描，再处理这个范围的候选。";
         }
 
         private bool QuickResultsMatchScope()
         {
-            return _quickResultRoots != null && _quickResultRoots.SetEquals(SelectedRoots());
+            var roots = SelectedRoots();
+            return _quickResultVolumes != null && roots.Count == _quickResultVolumes.Count &&
+                roots.All(root => _quickResultVolumes.ContainsKey(root));
         }
 
         private async Task StartQuickScanAsync(List<string> roots)
@@ -128,19 +138,56 @@ namespace DiskCleanupAssistant
             PageTabs.SelectedIndex = 1;
             PageTitle.Text = _titles[1];
             SetSelectedNavigation(1);
-            _quickResultRoots = null;
+            var volumes = roots.ToDictionary(root => root, NativeMethods.GetLocalVolumeId, StringComparer.OrdinalIgnoreCase);
+            if (volumes.Values.Any(string.IsNullOrEmpty))
+            {
+                StatusText.Text = "部分磁盘已离线或不是本地磁盘。请刷新磁盘列表后重试。";
+                return;
+            }
+            _quickResultVolumes = null;
             if (await RunScanAsync(_candidates,
                 (token, pause) => _scanner.QuickScanAsync(roots, CreateProgress(_candidates), pause, token),
                 "正在扫描所选磁盘的已知垃圾与缓存…"))
-                _quickResultRoots = new HashSet<string>(roots, StringComparer.OrdinalIgnoreCase);
+                _quickResultVolumes = volumes;
+            UpdateSelectionControls();
+        }
+
+        private List<string> AvailableSelectedRoots()
+        {
+            var roots = SelectedRoots();
+            if (roots.Count > 0 && roots.All(root => NativeMethods.GetLocalVolumeId(root) != null)) return roots;
+            StatusText.Text = "所选范围没有可用的已确认本地磁盘，请刷新磁盘列表后重试。";
+            return new List<string>();
+        }
+
+        private bool FilterCandidate(object value)
+        {
+            return MatchesCandidate(value as CandidateRecord, CandidateSearch.Text.Trim(), RiskFilter.SelectedIndex,
+                SelectedOnly.IsChecked == true);
+        }
+
+        internal static bool MatchesCandidate(CandidateRecord item, string query, int riskIndex, bool selectedOnly)
+        {
+            if (item == null || (selectedOnly && !item.IsSelected) ||
+                (riskIndex > 0 && (int)item.Risk != riskIndex - 1)) return false;
+            return string.IsNullOrWhiteSpace(query) ||
+                new[] { item.Id, item.Path, item.Owner, item.Identity, item.CategoryDisplay }
+                    .Any(text => text != null && text.IndexOf(query.Trim(), StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private void CandidateFilter_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_candidateView == null || CandidateGrid == null) return;
+            if (CandidateGrid.CommitEdit(DataGridEditingUnit.Cell, true) && CandidateGrid.CommitEdit(DataGridEditingUnit.Row, true))
+                _candidateView.Refresh();
             UpdateSelectionControls();
         }
 
         private async void DeepScan_Click(object sender, RoutedEventArgs e)
         {
             if (_busy) return;
-            var roots = SelectedRoots();
-            if (roots.Count == 0) { MessageBox.Show("没有可扫描的本地磁盘。", "磁盘清理助手"); return; }
+            var roots = AvailableSelectedRoots();
+            if (roots.Count == 0) return;
             var threshold = SelectedLong(LargeThreshold, _settings.LargeFileThresholdBytes);
             await RunScanAsync(_inventory,
                 (token, pause) => _scanner.DeepScanAsync(roots, threshold, CreateProgress(_inventory), pause, token),
@@ -150,7 +197,7 @@ namespace DiskCleanupAssistant
         private async void DuplicateScan_Click(object sender, RoutedEventArgs e)
         {
             if (_busy) return;
-            var roots = SelectedRoots();
+            var roots = AvailableSelectedRoots();
             if (roots.Count == 0) return;
             SetBusy(true, "正在查找大文件并计算重复哈希…");
             _scanCancellation = new CancellationTokenSource();
@@ -192,8 +239,8 @@ namespace DiskCleanupAssistant
                     UpdateQuickSummary();
                     if (snapshot.Candidates.Count > 0)
                     {
-                        CandidateGrid.SelectedIndex = 0;
-                        CandidateGrid.ScrollIntoView(snapshot.Candidates[0]);
+                        CandidateGrid.SelectedIndex = CandidateGrid.Items.Count > 0 ? 0 : -1;
+                        if (CandidateGrid.SelectedItem != null) CandidateGrid.ScrollIntoView(CandidateGrid.SelectedItem);
                     }
                     else ShowCandidateDetails(null);
                 }
@@ -255,7 +302,8 @@ namespace DiskCleanupAssistant
 
         private void ConservativeSelect_Click(object sender, RoutedEventArgs e)
         {
-            foreach (var item in _candidates) item.IsSelected = _ruleEngine.MayAutoSelect(item, SelectionTier.Conservative);
+            foreach (var item in _candidateView.Cast<CandidateRecord>().ToList())
+                item.IsSelected = _ruleEngine.MayAutoSelect(item, SelectionTier.Conservative);
             var selected = _candidates.Where(c => c.IsSelected).ToList();
             StatusText.Text = string.Format("保守选择了 {0} 项，预计 {1}。未知文件、个人资料、软件残留、重复项和系统托管项未选择。",
                 selected.Count, SizeFormatter.Format(selected.Sum(c => c.SizeBytes)));
@@ -264,9 +312,9 @@ namespace DiskCleanupAssistant
 
         private void ToggleSelectAll_Click(object sender, RoutedEventArgs e)
         {
-            var selectable = _candidates.Where(IsSelectableForCleanup).ToList();
+            var selectable = _candidateView.Cast<CandidateRecord>().Where(IsSelectableForCleanup).ToList();
             var shouldSelect = selectable.Count > 0 && !selectable.All(c => c.IsSelected);
-            foreach (var item in _candidates) item.IsSelected = shouldSelect && IsSelectableForCleanup(item);
+            foreach (var item in selectable) item.IsSelected = shouldSelect;
             StatusText.Text = shouldSelect
                 ? "已选择当前列表中所有可执行项目。请先阅读重要项目的说明，再点击清理已选。"
                 : "已取消全选。";
@@ -287,24 +335,34 @@ namespace DiskCleanupAssistant
 
         private void CandidateSelectionChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == "IsSelected") UpdateSelectionControls();
+            if (e.PropertyName != nameof(CandidateRecord.IsSelected) || _candidateSummaryQueued) return;
+            _candidateSummaryQueued = true;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+            {
+                _candidateSummaryQueued = false;
+                UpdateSelectionControls();
+            }));
         }
 
         private void UpdateSelectionControls()
         {
-            if (QuickScanButton == null) return;
+            if (QuickScanButton == null || _candidateView == null) return;
+            var visible = _candidateView.Cast<CandidateRecord>().ToList();
             var hasCandidates = _candidates.Count > 0;
             var selectedCount = _candidates.Count(c => c.IsSelected);
-            var selectable = _candidates.Where(IsSelectableForCleanup).ToList();
+            var selectable = visible.Where(IsSelectableForCleanup).ToList();
             var allSelected = selectable.Count > 0 && selectable.All(c => c.IsSelected);
             var scanning = _scanCancellation != null;
 
             QuickScanButton.Content = hasCandidates ? "重新扫描" : "开始快速扫描";
             var actionable = !_busy && QuickResultsMatchScope();
             QuickScanButton.IsEnabled = !_busy;
-            ConservativeSelectButton.IsEnabled = hasCandidates && actionable;
+            ConservativeSelectButton.IsEnabled = visible.Count > 0 && actionable;
             ToggleSelectAllButton.IsEnabled = selectable.Count > 0 && actionable;
-            ToggleSelectAllButton.Content = allSelected ? "取消全选" : "全部选择";
+            ToggleSelectAllButton.Content = allSelected ? "取消当前选择" : "选择当前结果";
+            SelectionSummary.Text = string.Format("显示 {0}/{1} 项 · 已选 {2} 项（其中 {3} 项被筛选隐藏） · 预计 {4}",
+                visible.Count, _candidates.Count, selectedCount, selectedCount - visible.Count(item => item.IsSelected),
+                SizeFormatter.Format(_candidates.Where(item => item.IsSelected).Sum(item => item.SizeBytes)));
             CleanSelectedButton.IsEnabled = selectedCount > 0 && actionable;
             CleanSelectedButton.Content = selectedCount > 0 ? "清理已选(" + selectedCount + ")" : "清理已选";
             QuickCancelScanButton.Visibility = scanning ? Visibility.Visible : Visibility.Collapsed;
@@ -316,6 +374,38 @@ namespace DiskCleanupAssistant
         private async void ExecuteCleanup_Click(object sender, RoutedEventArgs e)
         {
             await ExecuteSelectedAsync(false);
+        }
+
+        private bool ConfirmCleanupPlan(string prompt, bool permanent)
+        {
+            var dialog = new Window
+            {
+                Owner = this, Title = permanent ? "第一次确认：永久删除" : "确认完整清理计划",
+                Width = 760, Height = 560, MinWidth = 480, MinHeight = 320,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false
+            };
+            var panel = new DockPanel { Margin = new Thickness(16) };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var cancel = new Button { Content = "返回选择", IsCancel = true, MinWidth = 100 };
+            var confirm = new Button { Content = "确认上述全部目标", MinWidth = 160 };
+            confirm.Click += (sender, args) => dialog.DialogResult = true;
+            buttons.Children.Add(cancel);
+            buttons.Children.Add(confirm);
+            DockPanel.SetDock(buttons, Dock.Bottom);
+            panel.Children.Add(buttons);
+            panel.Children.Add(new TextBox
+            {
+                Text = prompt, IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 12)
+            });
+            dialog.Content = panel;
+            return dialog.ShowDialog() == true;
+        }
+
+        private bool QuickVolumesStillMatch()
+        {
+            return _quickResultVolumes != null && _quickResultVolumes.All(volume =>
+                string.Equals(volume.Value, NativeMethods.GetLocalVolumeId(volume.Key), StringComparison.OrdinalIgnoreCase));
         }
 
         private async void PermanentCleanup_Click(object sender, RoutedEventArgs e)
@@ -331,6 +421,13 @@ namespace DiskCleanupAssistant
                 StatusText.Text = "请在当前磁盘范围完成快速扫描后再执行清理。";
                 return;
             }
+            CandidateGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+            CandidateGrid.CommitEdit(DataGridEditingUnit.Row, true);
+            if (!QuickVolumesStillMatch())
+            {
+                StatusText.Text = "磁盘已替换或断开，请重新扫描后再清理。";
+                return;
+            }
             var selected = _candidates.Where(c => c.IsSelected).ToList();
             if (selected.Count == 0) { MessageBox.Show("请先查看说明并主动选择候选项。", "没有已选项目"); return; }
             var unsupported = selected.Where(c => c.RecommendedAction != ActionKind.Recycle && (!(!permanent && c.RecommendedAction == ActionKind.OfficialTool))).ToList();
@@ -340,15 +437,20 @@ namespace DiskCleanupAssistant
                 return;
             }
 
-            var lines = selected.Take(12).Select(c => c.Id + "  " + c.SizeDisplay + "  " + c.Path).ToList();
-            if (selected.Count > 12) lines.Add("……另有 " + (selected.Count - 12) + " 项");
+            var lines = selected.Select(c => c.Id + "  " + c.SizeDisplay + "  风险：" + c.RiskDisplay + "\n" + c.Path +
+                "\n" + c.Identity + "\n清理影响：" + c.DeletionImpact + "\n");
             var prompt = "即将处理以下精确目标：\n\n" + string.Join("\n", lines) +
                          "\n\n预计大小：" + SizeFormatter.Format(selected.Sum(c => c.SizeBytes)) +
                          (permanent ? "\n这些目标将永久删除，无法从回收站恢复。是否继续？" : "\n普通文件将进入回收站；系统托管项只打开官方入口。是否继续？");
-            if (MessageBox.Show(prompt, permanent ? "第一次确认：永久删除" : "确认清理计划", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (!ConfirmCleanupPlan(prompt, permanent)) return;
             if (permanent && MessageBox.Show("这是第二次确认。永久删除后无法由本软件恢复。确定执行上述精确路径吗？",
                 "第二次确认：不可恢复", MessageBoxButton.YesNo, MessageBoxImage.Stop) != MessageBoxResult.Yes) return;
 
+            if (!QuickVolumesStillMatch())
+            {
+                StatusText.Text = "确认期间磁盘发生变化，未执行清理。请重新扫描。";
+                return;
+            }
             var originalActions = selected.ToDictionary(c => c, c => c.RecommendedAction);
             if (permanent) foreach (var item in selected) item.RecommendedAction = ActionKind.Permanent;
 
@@ -522,7 +624,8 @@ namespace DiskCleanupAssistant
 
         private void RefreshOverview()
         {
-            var rows = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => new DriveRow
+            var drives = NativeMethods.GetLocalFixedDrives().ToList();
+            var rows = drives.Select(d => new DriveRow
             {
                 Root = d.RootDirectory.FullName, Name = d.Name, Label = d.VolumeLabel, Total = SizeFormatter.Format(d.TotalSize), Free = SizeFormatter.Format(d.AvailableFreeSpace),
                 Used = SizeFormatter.Format(d.TotalSize - d.AvailableFreeSpace),
@@ -531,7 +634,6 @@ namespace DiskCleanupAssistant
                 IsCritical = d.TotalSize > 0 && (d.TotalSize - d.AvailableFreeSpace) * 100d / d.TotalSize >= 90d
             }).ToList();
             DriveGrid.ItemsSource = rows;
-            var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
             var systemRoot = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
             PopulateDriveSelector(DriveSelector, drives, systemRoot);
             UpdateDriveCardSelection(SelectedRoots());
@@ -758,7 +860,7 @@ namespace DiskCleanupAssistant
 
         private static long TotalFreeBytes()
         {
-            return DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Sum(d => d.AvailableFreeSpace);
+            return NativeMethods.GetLocalFixedDrives().Sum(d => d.AvailableFreeSpace);
         }
 
         private void ShowError(string title, Exception ex)
