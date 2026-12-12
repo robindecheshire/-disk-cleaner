@@ -389,7 +389,19 @@
                                         </StackPanel>
                                     </Grid>
                                 </Border>
-                                <DataGrid x:Name="CandidateGrid" Grid.Row="2" AutoGenerateColumns="False" SelectionMode="Single" SelectionChanged="CandidateGrid_SelectionChanged">
+                                <DockPanel Grid.Row="2">
+                                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                        <WrapPanel>
+                                            <TextBlock Text="搜索" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBox x:Name="CandidateSearch" Width="190" Height="28" ToolTip="搜索软件、路径、分类或 ID" AutomationProperties.Name="搜索候选项" TextChanged="CandidateFilter_Changed"/>
+                                            <ComboBox x:Name="RiskFilter" Width="96" Margin="8,0" SelectedIndex="0" AutomationProperties.Name="筛选风险" SelectionChanged="CandidateFilter_Changed">
+                                                <ComboBoxItem>全部风险</ComboBoxItem><ComboBoxItem>低风险</ComboBoxItem><ComboBoxItem>中风险</ComboBoxItem><ComboBoxItem>高风险</ComboBoxItem>
+                                            </ComboBox>
+                                            <CheckBox x:Name="SelectedOnly" Content="只看已选" VerticalAlignment="Center" Checked="CandidateFilter_Changed" Unchecked="CandidateFilter_Changed"/>
+                                        </WrapPanel>
+                                        <TextBlock x:Name="SelectionSummary" Text="尚未扫描；所有候选默认未选择。" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                <DataGrid x:Name="CandidateGrid" AutoGenerateColumns="False" SelectionMode="Single" SelectionChanged="CandidateGrid_SelectionChanged">
                                     <DataGrid.Columns>
                                         <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="48" />
                                         <DataGridTextColumn Header="ID" Binding="{Binding Id}" IsReadOnly="True" Width="54" />
@@ -401,6 +413,7 @@
                                         <DataGridTextColumn Header="精确路径" Binding="{Binding Path}" IsReadOnly="True" Width="*" />
                                     </DataGrid.Columns>
                                 </DataGrid>
+                                </DockPanel>
                                 <Border Grid.Row="3" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Padding="10" Margin="0,8,0,0">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
