@@ -28,6 +28,7 @@ namespace DiskCleanupAssistant.Tests
             Run("近期内容不会让明确缓存目录从快速扫描消失", WholeRootCacheIsReported);
             Run("快速扫描进度按规则数量真实推进", QuickScanReportsProgress);
             Run("快速扫描严格遵守所选磁盘", QuickScanHonorsSelectedDrive);
+            Run("清理规则不会猜测缺失目录或回退到 C 盘", RulePathsNeverGuessDrive);
             Run("未知大文件只进入空间分析", UnknownLargeFileIsInventoryOnly);
             Run("规则族可以展开多配置与通配目录", RuleFamiliesExpandProfiles);
             Run("关联软件运行时缓存不会进入保守选择", RunningOwnerBlocksConservativeSelection);
@@ -176,6 +177,18 @@ namespace DiskCleanupAssistant.Tests
                 Assert(excluded.Candidates.Count == 0, "未选择磁盘上的规则候选仍被扫描");
             }
             finally { Directory.Delete(root, true); }
+        }
+
+        private static void RulePathsNeverGuessDrive()
+        {
+            Assert(RuleEngine.ExpandRulePath(@"{LOCALAPPDATA}\Example\Cache", name => @"R:\Profiles\Test") ==
+                   @"R:\Profiles\Test\Example\Cache", "未保留非系统盘上的用户目录");
+            Assert(RuleEngine.ExpandRulePath(@"{SYSTEMDRIVE}\Windows\Temp", name => null).Length == 0,
+                "系统盘未知时不应回退到固定盘符");
+            Assert(RuleEngine.ExpandRulePath(@"{TEMP}\Example", name => " ").Length == 0,
+                "缺失环境变量不应变成当前盘根目录下的路径");
+            Assert(RuleEngine.ExpandRulePath(@"R:relative", name => null).Length == 0,
+                "带盘符但未指定盘根的相对路径不应扫描");
         }
 
         private static void UnknownLargeFileIsInventoryOnly()
