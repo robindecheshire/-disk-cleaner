@@ -12,6 +12,7 @@ using DiskCleanupAssistant.Rules;
 using DiskCleanupAssistant.Scanning;
 using DiskCleanupAssistant.Uninstall;
 using DiskCleanupAssistant.Updates;
+using DiskCleanupAssistant.WindowsIntegration;
 
 namespace DiskCleanupAssistant.Tests
 {
@@ -30,6 +31,8 @@ namespace DiskCleanupAssistant.Tests
             Run("快速扫描严格遵守所选磁盘", QuickScanHonorsSelectedDrive);
             Run("清理规则不会猜测缺失目录或回退到 C 盘", RulePathsNeverGuessDrive);
             Run("未知大文件只进入空间分析", UnknownLargeFileIsInventoryOnly);
+            Run("固定类型的映射盘仍需 Windows 卷标识", LocalVolumeRequiresWindowsGuid);
+            Run("候选可按软件、风险和已选状态筛选", CandidateFiltersAreIndependent);
             Run("规则族可以展开多配置与通配目录", RuleFamiliesExpandProfiles);
             Run("关联软件运行时缓存不会进入保守选择", RunningOwnerBlocksConservativeSelection);
             Run("系统和仓库路径受保护", ProtectedPaths);
@@ -189,6 +192,27 @@ namespace DiskCleanupAssistant.Tests
                 "缺失环境变量不应变成当前盘根目录下的路径");
             Assert(RuleEngine.ExpandRulePath(@"R:relative", name => null).Length == 0,
                 "带盘符但未指定盘根的相对路径不应扫描");
+        }
+
+        private static void LocalVolumeRequiresWindowsGuid()
+        {
+            const string guid = "bfc212f4-7aa0-4d73-9e42-2dd40be581d6";
+            Assert(NativeMethods.ParseLocalVolumeId(@"\\?\Volume{" + guid + @"}\") == guid,
+                "Windows 真正的卷路径应可识别");
+            Assert(NativeMethods.ParseLocalVolumeId(null) == null &&
+                   NativeMethods.ParseLocalVolumeId(@"\\server\share\") == null &&
+                   NativeMethods.ParseLocalVolumeId(@"G:\") == null,
+                "不能将盘符或共享路径误认为已确认的卷");
+        }
+
+        private static void CandidateFiltersAreIndependent()
+        {
+            var candidate = new CandidateRecord { Id = "Q01", Owner = "Widget", Path = @"D:\Widget\Cache", Risk = RiskLevel.Low };
+            Assert(MainWindow.MatchesCandidate(candidate, " widget ", 1, false), "搜索应不区分大小写");
+            Assert(!MainWindow.MatchesCandidate(candidate, "widget", 2, false), "中风险筛选应排除低风险");
+            Assert(!MainWindow.MatchesCandidate(candidate, "widget", 1, true), "只看已选应隐藏未勾选项");
+            candidate.IsSelected = true;
+            Assert(MainWindow.MatchesCandidate(candidate, "Q01", 1, true), "选中项应可通过 ID 命中");
         }
 
         private static void UnknownLargeFileIsInventoryOnly()
