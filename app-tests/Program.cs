@@ -31,7 +31,7 @@ namespace DiskCleanupAssistant.Tests
             Run("快速扫描严格遵守所选磁盘", QuickScanHonorsSelectedDrive);
             Run("清理规则不会猜测缺失目录或回退到 C 盘", RulePathsNeverGuessDrive);
             Run("未知大文件只进入空间分析", UnknownLargeFileIsInventoryOnly);
-            Run("固定类型的映射盘仍需 Windows 卷标识", LocalVolumeRequiresWindowsGuid);
+            Run("本机磁盘必须有底层硬盘卷映射和 Windows 卷标识", LocalVolumeRequiresWindowsGuid);
             Run("候选可按软件、风险和已选状态筛选", CandidateFiltersAreIndependent);
             Run("规则族可以展开多配置与通配目录", RuleFamiliesExpandProfiles);
             Run("关联软件运行时缓存不会进入保守选择", RunningOwnerBlocksConservativeSelection);
@@ -197,6 +197,14 @@ namespace DiskCleanupAssistant.Tests
         private static void LocalVolumeRequiresWindowsGuid()
         {
             const string guid = "bfc212f4-7aa0-4d73-9e42-2dd40be581d6";
+            Assert(NativeMethods.IsDiskBackedDevice(@"\Device\HarddiskVolume3") &&
+                   NativeMethods.IsDiskBackedDevice(@"\Device\HarddiskVolume24"), "本机硬盘卷应受支持");
+            Assert(!NativeMethods.IsDiskBackedDevice(null) &&
+                   !NativeMethods.IsDiskBackedDevice(@"\Device\Volume{" + guid + "}") &&
+                   !NativeMethods.IsDiskBackedDevice(@"\Device\HarddiskVolumeShadowCopy3") &&
+                   !NativeMethods.IsDiskBackedDevice(@"\Device\Mup\Share"),
+                "具有固定盘类型或卷标识的虚拟盘仍不能进入本地清理");
+
             Assert(NativeMethods.ParseLocalVolumeId(@"\\?\Volume{" + guid + @"}\") == guid,
                 "Windows 真正的卷路径应可识别");
             Assert(NativeMethods.ParseLocalVolumeId(null) == null &&
