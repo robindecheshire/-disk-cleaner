@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -26,6 +27,25 @@ namespace DiskCleanupAssistant.Cleanup
         public Task<List<ActionResult>> ExecuteAsync(IEnumerable<CandidateRecord> items, CancellationToken token)
         {
             return Task.Run(() => items.Select(item => ExecuteOne(item, token)).ToList(), token);
+        }
+
+        internal static async Task<List<ActionResult>> ExecuteBatchesAsync(
+            List<CandidateRecord> normal, List<CandidateRecord> elevated,
+            Func<List<CandidateRecord>, Task<List<ActionResult>>> executeNormal,
+            Func<List<CandidateRecord>, Task<List<ActionResult>>> executeElevated)
+        {
+            var results = new List<ActionResult>();
+            if (normal.Count > 0) results.AddRange(await executeNormal(normal).ConfigureAwait(false));
+            if (elevated.Count > 0)
+            {
+                try { results.AddRange(await executeElevated(elevated).ConfigureAwait(false)); }
+                catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+                {
+                    // Declining UAC does not roll back the non-elevated batch.
+                    results.AddRange(elevated.Select(item => Skip(item, "用户取消管理员授权，未执行此项目")));
+                }
+            }
+            return results;
         }
 
         public ActionResult Validate(CandidateRecord item)
