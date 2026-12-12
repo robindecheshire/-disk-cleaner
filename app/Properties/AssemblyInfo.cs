@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Resources;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
 
@@ -9,6 +10,7 @@ using System.Windows;
 [assembly: AssemblyProduct("磁盘清理助手")]
 [assembly: AssemblyCopyright("Copyright © 2026")]
 [assembly: ComVisible(false)]
+[assembly: InternalsVisibleTo("DiskCleanupAssistant.Tests")]
 [assembly: ThemeInfo(ResourceDictionaryLocation.None, ResourceDictionaryLocation.SourceAssembly)]
 [assembly: NeutralResourcesLanguage("zh-CN")]
 [assembly: AssemblyVersion("1.0.1.0")]
