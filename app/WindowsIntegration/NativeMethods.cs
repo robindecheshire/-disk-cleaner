@@ -26,6 +26,19 @@ namespace DiskCleanupAssistant.WindowsIntegration
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetVolumeNameForVolumeMountPoint(string mountPoint, StringBuilder volumeName, uint length);
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern uint QueryDosDevice(string deviceName, StringBuilder target, uint length);
+
+        internal static bool IsDiskBackedDevice(string target)
+        {
+            const string prefix = @"\Device\HarddiskVolume";
+            if (string.IsNullOrEmpty(target) || target.Length <= prefix.Length ||
+                !target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+            for (var i = prefix.Length; i < target.Length; i++)
+                if (target[i] < '0' || target[i] > '9') return false;
+            return true;
+        }
+
         internal static string GetLocalVolumeId(string root)
         {
             if (string.IsNullOrWhiteSpace(root) || root.Length != 3 || root[1] != ':' ||
@@ -34,8 +47,11 @@ namespace DiskCleanupAssistant.WindowsIntegration
             {
                 var drive = new DriveInfo(root);
                 if (drive.DriveType != DriveType.Fixed) return null;
+                var target = new StringBuilder(4096);
+                // Streamed drives may report both Fixed and a volume GUID. Confirm the device mapping first.
+                if (QueryDosDevice(root.Substring(0, 2), target, (uint)target.Capacity) == 0 ||
+                    !IsDiskBackedDevice(target.ToString())) return null;
                 var name = new StringBuilder(64);
-                // Some streamed drives also report Fixed. Require an actual Windows volume name.
                 if (!GetVolumeNameForVolumeMountPoint(root, name, (uint)name.Capacity) || !drive.IsReady) return null;
                 return ParseLocalVolumeId(name.ToString());
             }
