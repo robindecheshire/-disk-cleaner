@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace DiskCleanupAssistant.WindowsIntegration
@@ -20,6 +21,44 @@ namespace DiskCleanupAssistant.WindowsIntegration
         private const uint SherbNoSound = 0x00000004;
         private const int ErrorNoMoreFiles = 18;
         private const uint InvalidFileAttributes = 0xffffffff;
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetVolumeNameForVolumeMountPoint(string mountPoint, StringBuilder volumeName, uint length);
+
+        internal static string GetLocalVolumeId(string root)
+        {
+            if (string.IsNullOrWhiteSpace(root) || root.Length != 3 || root[1] != ':' ||
+                root[2] != Path.DirectorySeparatorChar) return null;
+            try
+            {
+                var drive = new DriveInfo(root);
+                if (drive.DriveType != DriveType.Fixed) return null;
+                var name = new StringBuilder(64);
+                // Some streamed drives also report Fixed. Require an actual Windows volume name.
+                if (!GetVolumeNameForVolumeMountPoint(root, name, (uint)name.Capacity) || !drive.IsReady) return null;
+                return ParseLocalVolumeId(name.ToString());
+            }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            catch (ArgumentException) { return null; }
+        }
+
+        internal static string ParseLocalVolumeId(string name)
+        {
+            const string prefix = @"\\?\Volume";
+            if (string.IsNullOrEmpty(name) || !name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+                !name.EndsWith(@"\", StringComparison.Ordinal)) return null;
+            Guid id;
+            var value = name.Substring(prefix.Length, name.Length - prefix.Length - 1);
+            return Guid.TryParseExact(value, "B", out id) && id != Guid.Empty ? id.ToString("D") : null;
+        }
+
+        internal static IEnumerable<DriveInfo> GetLocalFixedDrives()
+        {
+            foreach (var drive in DriveInfo.GetDrives())
+                if (GetLocalVolumeId(drive.Name) != null) yield return drive;
+        }
 
         [StructLayout(LayoutKind.Sequential)]
         private struct ByHandleFileInformation
