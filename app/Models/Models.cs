@@ -1,3 +1,4 @@
+using DiskCleanupAssistant.Localization;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -64,8 +65,8 @@ namespace DiskCleanupAssistant.Models
             }
         }
         public string SizeDisplay { get { return SizeFormatter.Format(SizeBytes); } }
-        public string RiskDisplay { get { return Risk == RiskLevel.Low ? "低" : Risk == RiskLevel.Medium ? "中" : "高"; } }
-        public string ConfidenceDisplay { get { return Confidence == ConfidenceLevel.High ? "高" : Confidence == ConfidenceLevel.Medium ? "中" : "低"; } }
+        public string RiskDisplay { get { return Risk == RiskLevel.Low ? UiText.Get("低") : Risk == RiskLevel.Medium ? UiText.Get("中") : UiText.Get("高"); } }
+        public string ConfidenceDisplay { get { return Confidence == ConfidenceLevel.High ? UiText.Get("高") : Confidence == ConfidenceLevel.Medium ? UiText.Get("中") : UiText.Get("低"); } }
         public string CategoryDisplay { get { return DisplayNames.Category(Category); } }
         public string ActionDisplay { get { return DisplayNames.Action(RecommendedAction); } }
         public string ModifiedDisplay { get { return ModifiedUtc.HasValue ? ModifiedUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "—"; } }
@@ -73,12 +74,12 @@ namespace DiskCleanupAssistant.Models
         {
             get
             {
-                var source = !string.IsNullOrWhiteSpace(RuleId) ? "本地规则 " + RuleId :
-                    Category == CandidateCategory.ExactDuplicate ? "本地完整哈希" :
-                    Category == CandidateCategory.SoftwareResidual ? "本地安装信息" :
-                    Category == CandidateCategory.LargeSuspicious || Category == CandidateCategory.Protected ? "本地启发式判断" :
-                    "本地扫描证据";
-                return source + " · " + (string.IsNullOrWhiteSpace(Evidence) ? "没有足够依据" : Evidence.Trim());
+                var source = !string.IsNullOrWhiteSpace(RuleId) ? UiText.Get("本地规则 ") + RuleId :
+                    Category == CandidateCategory.ExactDuplicate ? UiText.Get("本地完整哈希") :
+                    Category == CandidateCategory.SoftwareResidual ? UiText.Get("本地安装信息") :
+                    Category == CandidateCategory.LargeSuspicious || Category == CandidateCategory.Protected ? UiText.Get("本地启发式判断") :
+                    UiText.Get("本地扫描证据");
+                return source + " · " + (string.IsNullOrWhiteSpace(Evidence) ? UiText.Get("没有足够依据") : Evidence.Trim());
             }
         }
 
@@ -150,7 +151,7 @@ namespace DiskCleanupAssistant.Models
         [DataMember] public long EstimatedSizeBytes { get; set; }
         [DataMember] public bool WindowsInstaller { get; set; }
         [DataMember] public string RegistryKeyName { get; set; }
-        public string SizeDisplay { get { return EstimatedSizeBytes > 0 ? SizeFormatter.Format(EstimatedSizeBytes) : "未知"; } }
+        public string SizeDisplay { get { return EstimatedSizeBytes > 0 ? SizeFormatter.Format(EstimatedSizeBytes) : UiText.Get("未知"); } }
         public string VersionDisplay { get { return string.IsNullOrWhiteSpace(DisplayVersion) ? "—" : DisplayVersion; } }
     }
 
@@ -227,14 +228,14 @@ namespace DiskCleanupAssistant.Models
         {
             switch (value)
             {
-                case CandidateCategory.ConfirmedGarbage: return "确定垃圾";
-                case CandidateCategory.RebuildableCache: return "可重建缓存";
-                case CandidateCategory.Diagnostics: return "诊断数据";
-                case CandidateCategory.SoftwareResidual: return "软件残留";
-                case CandidateCategory.LargeSuspicious: return "大文件/疑似项";
-                case CandidateCategory.ExactDuplicate: return "精确重复项";
-                case CandidateCategory.SystemManaged: return "系统托管项";
-                default: return "受保护内容";
+                case CandidateCategory.ConfirmedGarbage: return UiText.Get("确定垃圾");
+                case CandidateCategory.RebuildableCache: return UiText.Get("可重建缓存");
+                case CandidateCategory.Diagnostics: return UiText.Get("诊断数据");
+                case CandidateCategory.SoftwareResidual: return UiText.Get("软件残留");
+                case CandidateCategory.LargeSuspicious: return UiText.Get("大文件/疑似项");
+                case CandidateCategory.ExactDuplicate: return UiText.Get("精确重复项");
+                case CandidateCategory.SystemManaged: return UiText.Get("系统托管项");
+                default: return UiText.Get("受保护内容");
             }
         }
 
@@ -242,12 +243,12 @@ namespace DiskCleanupAssistant.Models
         {
             switch (value)
             {
-                case ActionKind.Recycle: return "移入回收站";
-                case ActionKind.Permanent: return "永久删除";
-                case ActionKind.OfficialTool: return "官方清理入口";
-                case ActionKind.Uninstall: return "官方卸载";
-                case ActionKind.OpenLocation: return "打开位置";
-                default: return "仅查看";
+                case ActionKind.Recycle: return UiText.Get("移入回收站");
+                case ActionKind.Permanent: return UiText.Get("永久删除");
+                case ActionKind.OfficialTool: return UiText.Get("官方清理入口");
+                case ActionKind.Uninstall: return UiText.Get("官方卸载");
+                case ActionKind.OpenLocation: return UiText.Get("打开位置");
+                default: return UiText.Get("仅查看");
             }
         }
     }

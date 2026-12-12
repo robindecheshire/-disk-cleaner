@@ -1,3 +1,4 @@
+using DiskCleanupAssistant.Localization;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -42,7 +43,7 @@ namespace DiskCleanupAssistant.Cleanup
                 catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
                 {
                     // Declining UAC does not roll back the non-elevated batch.
-                    results.AddRange(elevated.Select(item => Skip(item, "用户取消管理员授权，未执行此项目")));
+                    results.AddRange(elevated.Select(item => Skip(item, UiText.Get("用户取消管理员授权，未执行此项目"))));
                 }
             }
             return results;
@@ -50,30 +51,30 @@ namespace DiskCleanupAssistant.Cleanup
 
         public ActionResult Validate(CandidateRecord item)
         {
-            if (item == null || string.IsNullOrWhiteSpace(item.Path)) return Skip(item, "候选路径为空");
-            if (item.Kind == CandidateKind.DuplicateGroup) return Skip(item, "重复文件组必须逐个指定副本，首版不直接执行");
+            if (item == null || string.IsNullOrWhiteSpace(item.Path)) return Skip(item, UiText.Get("候选路径为空"));
+            if (item.Kind == CandidateKind.DuplicateGroup) return Skip(item, UiText.Get("重复文件组必须逐个指定副本，首版不直接执行"));
             if (item.RecommendedAction != ActionKind.Recycle && item.RecommendedAction != ActionKind.Permanent && item.RecommendedAction != ActionKind.OfficialTool)
-                return Skip(item, "该候选没有可执行的安全动作");
-            if (!NativeMethods.FileExists(item.Path) && !NativeMethods.DirectoryExists(item.Path)) return Skip(item, "目标已不存在");
-            if (NativeMethods.IsReparsePoint(item.Path)) return Skip(item, "目标是重解析点、链接或挂载点");
+                return Skip(item, UiText.Get("该候选没有可执行的安全动作"));
+            if (!NativeMethods.FileExists(item.Path) && !NativeMethods.DirectoryExists(item.Path)) return Skip(item, UiText.Get("目标已不存在"));
+            if (NativeMethods.IsReparsePoint(item.Path)) return Skip(item, UiText.Get("目标是重解析点、链接或挂载点"));
             string reason;
             if (_rules.IsProtectedForCleanup(item.Path, out reason) && item.Category != CandidateCategory.SystemManaged)
                 return Skip(item, reason);
-            if (_rules.IsUserLibrary(item.Path)) return Skip(item, "用户资料库内容只能查看，不能由清理器执行");
-            if (_rules.IsRelatedProcessRunning(item.RuleId)) return Skip(item, "关联软件正在运行，请关闭后重新扫描");
-            if (item.RequiresElevation && !IsAdministrator()) return Skip(item, "该目标需要管理员执行器");
-            if (NativeMethods.FileExists(item.Path) && NativeMethods.IsLocked(item.Path)) return Skip(item, "文件正在使用或无法独占读取");
+            if (_rules.IsUserLibrary(item.Path)) return Skip(item, UiText.Get("用户资料库内容只能查看，不能由清理器执行"));
+            if (_rules.IsRelatedProcessRunning(item.RuleId)) return Skip(item, UiText.Get("关联软件正在运行，请关闭后重新扫描"));
+            if (item.RequiresElevation && !IsAdministrator()) return Skip(item, UiText.Get("该目标需要管理员执行器"));
+            if (NativeMethods.FileExists(item.Path) && NativeMethods.IsLocked(item.Path)) return Skip(item, UiText.Get("文件正在使用或无法独占读取"));
 
             long examined = 0;
             var denied = 0;
             TreeStats stats;
             try { stats = CandidateScanner.MeasureTree(item.Path, CancellationToken.None, ref examined, ref denied); }
-            catch (Exception ex) { return Skip(item, "即时复核失败：" + ex.Message); }
-            if (stats.HasLockedFile) return Skip(item, "目标内有文件正在使用或无法独占读取");
+            catch (Exception ex) { return Skip(item, UiText.Get("即时复核失败：") + ex.Message); }
+            if (stats.HasLockedFile) return Skip(item, UiText.Get("目标内有文件正在使用或无法独占读取"));
             var fingerprint = CandidateScanner.BuildFingerprint(item.Path, stats.SizeBytes, stats.LatestWriteUtc);
             if (!string.Equals(fingerprint, item.Fingerprint, StringComparison.OrdinalIgnoreCase))
-                return Skip(item, "扫描后目标发生变化，已安全跳过");
-            return new ActionResult { Path = item.Path, Status = ActionStatus.Success, Message = "复核通过", EstimatedBytes = item.SizeBytes };
+                return Skip(item, UiText.Get("扫描后目标发生变化，已安全跳过"));
+            return new ActionResult { Path = item.Path, Status = ActionStatus.Success, Message = UiText.Get("复核通过"), EstimatedBytes = item.SizeBytes };
         }
 
         private ActionResult ExecuteOne(CandidateRecord item, CancellationToken token)
@@ -84,9 +85,9 @@ namespace DiskCleanupAssistant.Cleanup
                 try
                 {
                     Process.Start(new ProcessStartInfo("ms-settings:storagesense") { UseShellExecute = true });
-                    return new ActionResult { Path = item.Path, Status = ActionStatus.Success, Message = "已打开 Windows 官方存储清理入口", EstimatedBytes = 0 };
+                    return new ActionResult { Path = item.Path, Status = ActionStatus.Success, Message = UiText.Get("已打开 Windows 官方存储清理入口"), EstimatedBytes = 0 };
                 }
-                catch (Exception ex) { return Fail(item, "无法打开官方入口：" + ex.Message); }
+                catch (Exception ex) { return Fail(item, UiText.Get("无法打开官方入口：") + ex.Message); }
             }
 
             var validation = Validate(item);
@@ -102,9 +103,9 @@ namespace DiskCleanupAssistant.Cleanup
                 else
                     FileSystem.DeleteFile(item.Path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
                 return new ActionResult { Path = item.Path, Status = ActionStatus.Success,
-                    Message = item.RecommendedAction == ActionKind.Permanent ? "已永久删除" : "已移入回收站", EstimatedBytes = item.SizeBytes };
+                    Message = item.RecommendedAction == ActionKind.Permanent ? UiText.Get("已永久删除") : UiText.Get("已移入回收站"), EstimatedBytes = item.SizeBytes };
             }
-            catch (OperationCanceledException) { return Skip(item, "用户取消操作"); }
+            catch (OperationCanceledException) { return Skip(item, UiText.Get("用户取消操作")); }
             catch (Exception ex) { return Fail(item, ex.Message); }
         }
 

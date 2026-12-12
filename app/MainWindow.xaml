@@ -2,18 +2,19 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="磁盘清理助手" Width="860" Height="580" MinWidth="820" MinHeight="540"
+        xmlns:loc="clr-namespace:DiskCleanupAssistant.Localization"
+        Title="{loc:Text X001}" Width="960" Height="650" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
-        Background="#F8F9FB" FontFamily="Microsoft YaHei UI" FontSize="13"
+        Background="#F8F9FB" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
         Icon="Assets/DiskCleanupAssistant.ico">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
     <Window.Resources>
-        <SolidColorBrush x:Key="ShellBrush" Color="#F8F9FB" />
+        <SolidColorBrush x:Key="ShellBrush" Color="#F5F7FB" />
         <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
-        <SolidColorBrush x:Key="SidebarBrush" Color="#D8E2F2" />
+        <SolidColorBrush x:Key="SidebarBrush" Color="#EAF0F8" />
         <SolidColorBrush x:Key="AccentBrush" Color="#1769C2" />
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#E7F0FB" />
         <SolidColorBrush x:Key="TextBrush" Color="#202731" />
@@ -106,6 +107,101 @@
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ButtonSurface" Property="Opacity" Value="0.88" /></Trigger>
                             <Trigger Property="IsPressed" Value="True"><Setter TargetName="ButtonSurface" Property="Opacity" Value="0.74" /></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ButtonSurface" Property="Opacity" Value="0.48" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="OptionBackground" Margin="2,1" Padding="{TemplateBinding Padding}" CornerRadius="5" Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="OptionBackground" Property="Background" Value="#E6F0FF" />
+                                <Setter Property="Foreground" Value="#1455AA" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="OptionBackground" Property="Background" Value="#F0F5FC" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="MaxDropDownHeight" Value="290" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="DropToggle" Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Field" Background="White" BorderBrush="#CDD7E5" BorderThickness="1" CornerRadius="6" />
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="#84ACE3" /></Trigger>
+                                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="#2874D3" /></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter Margin="11,0,34,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" />
+                            <Path x:Name="DropArrow" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"
+                                  IsHitTestVisible="False" Data="M 0 0 L 4 4 L 8 0" Stroke="#64748B" StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                            <Border x:Name="FocusRing" BorderBrush="#2874D3" BorderThickness="2" CornerRadius="6" IsHitTestVisible="False" Visibility="Collapsed" />
+                            <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" PopupAnimation="Fade" Focusable="False" StaysOpen="False">
+                                <Border Background="White" BorderBrush="#D3DEEC" BorderThickness="1" Margin="0,4,4,4" CornerRadius="7" Padding="3"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                  MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="Visibility" Value="Visible" /></Trigger>
+                            <Trigger Property="IsDropDownOpen" Value="True"><Setter TargetName="DropArrow" Property="Data" Value="M 0 4 L 4 0 L 8 4" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="DropToggle" Property="Opacity" Value="0.48" /><Setter Property="Foreground" Value="#758298" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SearchInput" TargetType="TextBox">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Field" Background="White" BorderBrush="#CDD7E5" BorderThickness="1" CornerRadius="6">
+                            <Grid>
+                                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" Foreground="#64748B" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                <ScrollViewer x:Name="PART_ContentHost" Margin="33,0,7,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="#2874D3" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -218,12 +314,12 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                         <Image Source="Assets/DiskCleanupAssistant.ico" Width="22" Height="22" Stretch="Uniform" Margin="0,0,9,0" />
-                        <TextBlock Text="磁盘清理助手" FontSize="14" FontWeight="SemiBold" Foreground="#202731" VerticalAlignment="Center" />
+                        <TextBlock Text="{loc:Text X001}" FontSize="14" FontWeight="SemiBold" Foreground="#202731" VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" AutomationProperties.Name="最小化" Click="MinimizeWindow_Click" />
-                        <Button Style="{StaticResource ChromeButton}" Content="&#xE922;" AutomationProperties.Name="最大化或还原" Click="MaximizeWindow_Click" />
-                        <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" AutomationProperties.Name="关闭" Click="CloseWindow_Click" />
+                        <Button Style="{StaticResource ChromeButton}" Content="&#xE921;" AutomationProperties.Name="{loc:Text X002}" Click="MinimizeWindow_Click" />
+                        <Button Style="{StaticResource ChromeButton}" Content="&#xE922;" AutomationProperties.Name="{loc:Text X003}" Click="MaximizeWindow_Click" />
+                        <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" AutomationProperties.Name="{loc:Text X004}" Click="CloseWindow_Click" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -233,17 +329,17 @@
 
                 <Border Grid.Column="0" Background="{StaticResource SidebarBrush}" BorderBrush="#C0CBDA" BorderThickness="0,0,1,0">
                     <DockPanel>
-                        <Button x:Name="SettingsNavButton" DockPanel.Dock="Bottom" Style="{StaticResource NavButton}" Tag="7" Click="Nav_Click" ToolTip="设置" AutomationProperties.Name="设置" Margin="0,0,0,10">
+                        <Button x:Name="SettingsNavButton" DockPanel.Dock="Bottom" Style="{StaticResource NavButton}" Tag="7" Click="Nav_Click" ToolTip="{loc:Text X005}" AutomationProperties.Name="{loc:Text X005}" Margin="0,0,0,10">
                             <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE713;" />
                         </Button>
                         <StackPanel x:Name="NavPanel" Margin="0,10,0,0">
-                            <Button Style="{StaticResource NavButtonSelected}" Tag="0" Click="Nav_Click" ToolTip="首页" AutomationProperties.Name="首页"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE80F;" /></Button>
-                            <Button Style="{StaticResource NavButton}" Tag="1" Click="Nav_Click" ToolTip="快速清理" AutomationProperties.Name="快速清理"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE74D;" /></Button>
-                            <Button Style="{StaticResource NavButton}" Tag="2" Click="Nav_Click" ToolTip="空间分析" AutomationProperties.Name="空间分析"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE721;" /></Button>
-                            <Button Style="{StaticResource NavButton}" Tag="3" Click="Nav_Click" ToolTip="大文件与疑似项" AutomationProperties.Name="大文件与疑似项"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE8B7;" /></Button>
-                            <Button Style="{StaticResource NavButton}" Tag="4" Click="Nav_Click" ToolTip="重复文件" AutomationProperties.Name="重复文件"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE8C8;" /></Button>
-                            <Button Style="{StaticResource NavButton}" Tag="5" Click="Nav_Click" ToolTip="软件卸载" AutomationProperties.Name="软件卸载"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE71D;" /></Button>
-                            <Button Style="{StaticResource NavButton}" Tag="6" Click="Nav_Click" ToolTip="清理记录" AutomationProperties.Name="清理记录"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE81C;" /></Button>
+                            <Button Style="{StaticResource NavButtonSelected}" Tag="0" Click="Nav_Click" ToolTip="{loc:Text X006}" AutomationProperties.Name="{loc:Text X006}"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE80F;" /></Button>
+                            <Button Style="{StaticResource NavButton}" Tag="1" Click="Nav_Click" ToolTip="{loc:Text X007}" AutomationProperties.Name="{loc:Text X007}"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE74D;" /></Button>
+                            <Button Style="{StaticResource NavButton}" Tag="2" Click="Nav_Click" ToolTip="{loc:Text X008}" AutomationProperties.Name="{loc:Text X008}"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE721;" /></Button>
+                            <Button Style="{StaticResource NavButton}" Tag="3" Click="Nav_Click" ToolTip="{loc:Text X009}" AutomationProperties.Name="{loc:Text X009}"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE8B7;" /></Button>
+                            <Button Style="{StaticResource NavButton}" Tag="4" Click="Nav_Click" ToolTip="{loc:Text X010}" AutomationProperties.Name="{loc:Text X010}"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE8C8;" /></Button>
+                            <Button Style="{StaticResource NavButton}" Tag="5" Click="Nav_Click" ToolTip="{loc:Text X011}" AutomationProperties.Name="{loc:Text X011}"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE71D;" /></Button>
+                            <Button Style="{StaticResource NavButton}" Tag="6" Click="Nav_Click" ToolTip="{loc:Text X012}" AutomationProperties.Name="{loc:Text X012}"><TextBlock Style="{StaticResource NavGlyph}" Text="&#xE81C;" /></Button>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -253,15 +349,15 @@
                     <Border x:Name="PageHeader" Grid.Row="0" BorderBrush="#E1E5EB" BorderThickness="0,0,0,1" Padding="14,0">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="PageTitle" Text="首页" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="PageTitle" Text="{loc:Text X006}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
                             <StackPanel x:Name="ScanScopePanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed">
-                                <TextBlock Text="下次扫描范围" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource MutedBrush}" />
-                                <ComboBox x:Name="DriveSelector" Width="170" Height="28" SelectionChanged="DriveScope_SelectionChanged" AutomationProperties.Name="下次扫描范围" />
+                                <TextBlock Text="{loc:Text X013}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource MutedBrush}" />
+                                <ComboBox x:Name="DriveSelector" Width="184" Height="32" SelectionChanged="DriveScope_SelectionChanged" AutomationProperties.Name="{loc:Text X013}" />
                             </StackPanel>
-                            <Button x:Name="ElevationButton" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Height="26" Padding="8,0" Margin="0" Click="ElevationButton_Click" ToolTip="点击切换到管理员权限" AutomationProperties.Name="切换到管理员权限">
+                            <Button x:Name="ElevationButton" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Height="26" Padding="8,0" Margin="0" Click="ElevationButton_Click" ToolTip="{loc:Text X014}" AutomationProperties.Name="{loc:Text X015}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock x:Name="ElevationShieldGlyph" Text="&#xE83D;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                    <TextBlock x:Name="AdminBadge" Text="普通权限" Foreground="{StaticResource TextBrush}" FontSize="11" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="AdminBadge" Text="{loc:Text X016}" Foreground="{StaticResource TextBrush}" FontSize="11" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -277,14 +373,14 @@
 
                                     <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" VerticalAlignment="Top">
                                         <StackPanel>
-                                            <TextBlock Text="磁盘使用情况" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,0,12" />
+                                            <TextBlock Text="{loc:Text X017}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" Margin="0,0,0,12" />
                                             <ItemsControl x:Name="DriveGrid">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
                                                         <Border x:Name="DriveCardSurface" Tag="{Binding Root}" MouseLeftButtonUp="DriveCard_Click"
                                                                 Cursor="Hand" CornerRadius="4" Margin="0,0,0,8" Padding="8,7,8,10"
                                                                 Background="White" BorderBrush="#E3E7ED" BorderThickness="1"
-                                                                AutomationProperties.Name="{Binding Name, StringFormat=选择磁盘 {0}}">
+                                                                AutomationProperties.Name="{Binding AccessibleName}">
                                                             <StackPanel>
                                                                 <Grid Margin="0,0,0,6">
                                                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -305,8 +401,8 @@
                                                                     </ProgressBar.Style>
                                                                 </ProgressBar>
                                                                 <Grid Margin="0,6,0,0">
-                                                                    <TextBlock Foreground="#7A8492" FontSize="11"><Run Text="已用 "/><Run Text="{Binding Used}"/></TextBlock>
-                                                                    <TextBlock Foreground="#566171" FontFamily="Consolas" FontSize="11" HorizontalAlignment="Right"><Run Text="{Binding Free}"/><Run Text=" 可用"/></TextBlock>
+                                                                    <TextBlock Foreground="#7A8492" FontSize="11"><Run Text="{loc:Text X018}"/><Run Text="{Binding Used}"/></TextBlock>
+                                                                    <TextBlock Foreground="#566171" FontFamily="Consolas" FontSize="11" HorizontalAlignment="Right"><Run Text="{Binding Free}"/><Run Text="{loc:Text X019}"/></TextBlock>
                                                                 </Grid>
                                                             </StackPanel>
                                                         </Border>
@@ -324,33 +420,33 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-                                            <TextBlock Text="选择磁盘卡片可设置扫描范围，不会立即扫描。" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,6" />
-                                            <Button Click="RefreshOverview_Click" HorizontalAlignment="Left" Content="刷新磁盘容量" Margin="0" />
+                                            <TextBlock Text="{loc:Text X020}" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,6" />
+                                            <Button Click="RefreshOverview_Click" HorizontalAlignment="Left" Content="{loc:Text X021}" Margin="0" />
                                         </StackPanel>
                                     </Border>
 
                                     <StackPanel Grid.Column="1" Margin="24,4,0,0">
-                                        <TextBlock Text="管理本机磁盘空间" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-                                        <TextBlock Text="选择磁盘和扫描方式。扫描只读取文件，不会自动删除。" Margin="0,6,0,20" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBlock Text="{loc:Text X022}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                                        <TextBlock Text="{loc:Text X023}" Margin="0,6,0,20" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
                                         <Border Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
                                             <StackPanel>
-                                                <TextBlock Text="快速清理" FontSize="15" FontWeight="SemiBold" />
-                                                <TextBlock Text="按已知规则查找可清理的缓存和临时文件，逐项确认后才处理。" Margin="0,5,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
-                                                <Button Tag="1" Click="Nav_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0" Content="前往快速清理"/>
+                                                <TextBlock Text="{loc:Text X007}" FontSize="15" FontWeight="SemiBold" />
+                                                <TextBlock Text="{loc:Text X024}" Margin="0,5,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+                                                <Button Tag="1" Click="Nav_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0" Content="{loc:Text X025}"/>
                                             </StackPanel>
                                         </Border>
                                         <Border Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
                                             <StackPanel>
-                                                <TextBlock Text="空间分析" FontSize="15" FontWeight="SemiBold" />
-                                                <TextBlock Text="盘点任何所选磁盘上的大文件和疑似缓存；结果仅供查看。" Margin="0,5,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
-                                                <Button Tag="2" Click="Nav_Click" HorizontalAlignment="Left" Margin="0" Content="前往空间分析"/>
+                                                <TextBlock Text="{loc:Text X008}" FontSize="15" FontWeight="SemiBold" />
+                                                <TextBlock Text="{loc:Text X026}" Margin="0,5,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+                                                <Button Tag="2" Click="Nav_Click" HorizontalAlignment="Left" Margin="0" Content="{loc:Text X027}"/>
                                             </StackPanel>
                                         </Border>
                                         <Border Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14">
                                             <StackPanel>
-                                                <TextBlock Text="重复文件" FontSize="15" FontWeight="SemiBold" />
-                                                <TextBlock Text="对文件内容计算哈希，确认真正相同的副本。" Margin="0,5,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
-                                                <Button Tag="4" Click="Nav_Click" HorizontalAlignment="Left" Margin="0" Content="查找重复文件"/>
+                                                <TextBlock Text="{loc:Text X010}" FontSize="15" FontWeight="SemiBold" />
+                                                <TextBlock Text="{loc:Text X028}" Margin="0,5,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+                                                <Button Tag="4" Click="Nav_Click" HorizontalAlignment="Left" Margin="0" Content="{loc:Text X029}"/>
                                             </StackPanel>
                                         </Border>
                                     </StackPanel>
@@ -362,65 +458,74 @@
                             <Grid Margin="12">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="86"/></Grid.RowDefinitions>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <Button x:Name="QuickScanButton" Width="108" Height="32" Padding="6,0" Style="{StaticResource PrimaryButton}" Click="QuickScan_Click" Content="开始快速扫描" />
-                                    <Button x:Name="ConservativeSelectButton" Width="108" Height="32" Padding="6,0" Click="ConservativeSelect_Click" Content="保守选择" IsEnabled="False" ToolTip="只选择高置信、可恢复且当前可处理的推荐项目" />
-                                    <Button x:Name="ToggleSelectAllButton" Width="108" Height="32" Padding="6,0" Click="ToggleSelectAll_Click" Content="全部选择" IsEnabled="False" ToolTip="选择当前列表中所有可执行的项目" />
-                                    <Button x:Name="CleanSelectedButton" Width="108" Height="32" Padding="6,0" Click="ExecuteCleanup_Click" Content="清理已选" IsEnabled="False" />
-                                    <Button x:Name="QuickCancelScanButton" Click="CancelScan_Click" Content="取消扫描" Visibility="Collapsed" />
+                                    <Button x:Name="QuickScanButton" MinWidth="100" Height="34" Padding="12,0" Style="{StaticResource PrimaryButton}" Click="QuickScan_Click" Content="{loc:Text X030}" />
+                                    <Button x:Name="ConservativeSelectButton" MinWidth="100" Height="34" Padding="12,0" Click="ConservativeSelect_Click" Content="{loc:Text X031}" IsEnabled="False" ToolTip="{loc:Text X032}" />
+                                    <Button x:Name="ToggleSelectAllButton" MinWidth="100" Height="34" Padding="12,0" Click="ToggleSelectAll_Click" Content="{loc:Text X033}" IsEnabled="False" ToolTip="{loc:Text X034}" />
+                                    <Button x:Name="CleanSelectedButton" MinWidth="100" Height="34" Padding="12,0" Click="ExecuteCleanup_Click" Content="{loc:Text X035}" IsEnabled="False" />
+                                    <Button x:Name="QuickCancelScanButton" Click="CancelScan_Click" Content="{loc:Text X036}" Visibility="Collapsed" />
                                 </StackPanel>
                                 <Border Grid.Row="1" Background="#F4F7FB" BorderBrush="#D9E2EF" BorderThickness="1" CornerRadius="4" Margin="0,0,0,8" Padding="10,7">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                                         <StackPanel>
-                                            <TextBlock Text="扫描发现" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
-                                            <TextBlock x:Name="QuickFoundValue" Text="尚未扫描" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0"/>
+                                            <TextBlock Text="{loc:Text X037}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                                            <TextBlock x:Name="QuickFoundValue" Text="{loc:Text X038}" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1">
-                                            <TextBlock Text="保守建议可清理" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                                            <TextBlock Text="{loc:Text X039}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                                             <TextBlock x:Name="QuickSafeValue" Text="—" Foreground="{StaticResource AccentBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock Text="其中可重建缓存" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                                            <TextBlock Text="{loc:Text X040}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                                             <TextBlock x:Name="QuickCacheValue" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="3">
-                                            <TextBlock Text="需查看后决定" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                                            <TextBlock Text="{loc:Text X041}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                                             <TextBlock x:Name="QuickReviewValue" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Grid>
                                 </Border>
                                 <DockPanel Grid.Row="2">
-                                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                                        <WrapPanel>
-                                            <TextBlock Text="搜索" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                            <TextBox x:Name="CandidateSearch" Width="190" Height="28" ToolTip="搜索软件、路径、分类或 ID" AutomationProperties.Name="搜索候选项" TextChanged="CandidateFilter_Changed"/>
-                                            <ComboBox x:Name="RiskFilter" Width="96" Margin="8,0" SelectedIndex="0" AutomationProperties.Name="筛选风险" SelectionChanged="CandidateFilter_Changed">
-                                                <ComboBoxItem>全部风险</ComboBoxItem><ComboBoxItem>低风险</ComboBoxItem><ComboBoxItem>中风险</ComboBoxItem><ComboBoxItem>高风险</ComboBoxItem>
-                                            </ComboBox>
-                                            <CheckBox x:Name="SelectedOnly" Content="只看已选" VerticalAlignment="Center" Checked="CandidateFilter_Changed" Unchecked="CandidateFilter_Changed"/>
-                                        </WrapPanel>
-                                        <TextBlock x:Name="SelectionSummary" Text="尚未扫描；所有候选默认未选择。" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,5,0,0"/>
-                                    </StackPanel>
+                                    <Border DockPanel.Dock="Top" Background="White" BorderBrush="#DDE5F1" BorderThickness="1" Padding="10" CornerRadius="7" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <WrapPanel>
+                                                <TextBox x:Name="CandidateSearch" Style="{StaticResource SearchInput}" Width="217" Margin="0,0,8,0"
+                                                         ToolTip="{loc:Text X043}" AutomationProperties.Name="{loc:Text X044}" TextChanged="CandidateFilter_Changed"/>
+                                                <ComboBox x:Name="RiskFilter" Width="112" Margin="0,0,12,0" SelectedIndex="0" AutomationProperties.Name="{loc:Text X045}" SelectionChanged="CandidateFilter_Changed">
+                                                    <ComboBoxItem Content="{loc:Text X103}" /><ComboBoxItem Content="{loc:Text X104}" /><ComboBoxItem Content="{loc:Text X105}" /><ComboBoxItem Content="{loc:Text X106}" />
+                                                </ComboBox>
+                                                <CheckBox x:Name="SelectedOnly" Content="{loc:Text X046}" VerticalAlignment="Center" Checked="CandidateFilter_Changed" Unchecked="CandidateFilter_Changed"/>
+                                            </WrapPanel>
+                                            <TextBlock x:Name="SelectionSummary" Text="{loc:Text X047}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Grid>
                                 <DataGrid x:Name="CandidateGrid" AutoGenerateColumns="False" SelectionMode="Single" SelectionChanged="CandidateGrid_SelectionChanged">
                                     <DataGrid.Columns>
-                                        <DataGridCheckBoxColumn Header="选择" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="48" />
+                                        <DataGridCheckBoxColumn Header="{loc:Text X048}" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="48" />
                                         <DataGridTextColumn Header="ID" Binding="{Binding Id}" IsReadOnly="True" Width="54" />
-                                        <DataGridTextColumn Header="大小" Binding="{Binding SizeDisplay}" IsReadOnly="True" Width="82" />
-                                        <DataGridTextColumn Header="分类" Binding="{Binding CategoryDisplay}" IsReadOnly="True" Width="105" />
-                                        <DataGridTextColumn Header="风险" Binding="{Binding RiskDisplay}" IsReadOnly="True" Width="54" />
-                                        <DataGridTextColumn Header="置信度" Binding="{Binding ConfidenceDisplay}" IsReadOnly="True" Width="64" />
-                                        <DataGridTextColumn Header="究竟/疑似是什么" Binding="{Binding Identity}" IsReadOnly="True" Width="190" />
-                                        <DataGridTextColumn Header="精确路径" Binding="{Binding Path}" IsReadOnly="True" Width="*" />
+                                        <DataGridTextColumn Header="{loc:Text X049}" Binding="{Binding SizeDisplay}" IsReadOnly="True" Width="82" />
+                                        <DataGridTextColumn Header="{loc:Text X050}" Binding="{Binding CategoryDisplay}" IsReadOnly="True" Width="105" />
+                                        <DataGridTextColumn Header="{loc:Text X051}" Binding="{Binding RiskDisplay}" IsReadOnly="True" Width="54" />
+                                        <DataGridTextColumn Header="{loc:Text X052}" Binding="{Binding ConfidenceDisplay}" IsReadOnly="True" Width="64" />
+                                        <DataGridTextColumn Header="{loc:Text X053}" Binding="{Binding Identity}" IsReadOnly="True" Width="190" />
+                                        <DataGridTextColumn Header="{loc:Text X054}" Binding="{Binding Path}" IsReadOnly="True" Width="*" />
                                     </DataGrid.Columns>
                                 </DataGrid>
+                                        <StackPanel x:Name="EmptyCandidatesPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,32,20,0" IsHitTestVisible="False">
+                                            <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="23" Foreground="#6589BD" HorizontalAlignment="Center" />
+                                            <TextBlock x:Name="EmptyCandidatesTitle" Text="{loc:Text X110}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,9,0,0" />
+                                            <TextBlock x:Name="EmptyCandidatesHint" Text="{loc:Text X111}" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0" />
+                                        </StackPanel>
+                                    </Grid>
                                 </DockPanel>
                                 <Border Grid.Row="3" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Padding="10" Margin="0,8,0,0">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                        <TextBlock Text="判断依据" FontWeight="SemiBold"/><TextBlock x:Name="EvidenceText" Grid.Column="1" Text="请在上方单击一个项目，查看它为什么会被列出。" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Row="1" Text="清理影响" FontWeight="SemiBold"/><TextBlock x:Name="ImpactText" Grid.Row="1" Grid.Column="1" Text="选择项目后，说明清理后会发生什么。" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Row="2" Text="建议" FontWeight="SemiBold"/><TextBlock x:Name="RecommendationText" Grid.Row="2" Grid.Column="1" Text="未确认用途的项目不会被保守选择。" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{loc:Text X055}" FontWeight="SemiBold"/><TextBlock x:Name="EvidenceText" Grid.Column="1" Text="{loc:Text X056}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Row="1" Text="{loc:Text X057}" FontWeight="SemiBold"/><TextBlock x:Name="ImpactText" Grid.Row="1" Grid.Column="1" Text="{loc:Text X058}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Row="2" Text="{loc:Text X059}" FontWeight="SemiBold"/><TextBlock x:Name="RecommendationText" Grid.Row="2" Grid.Column="1" Text="{loc:Text X060}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
                                     </Grid>
                                 </Border>
                             </Grid>
@@ -430,13 +535,13 @@
                             <Grid Margin="12">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                 <WrapPanel Margin="0,0,0,8">
-                                    <TextBlock Text="大文件阈值" VerticalAlignment="Center" Margin="10,3,3,3" />
+                                    <TextBlock Text="{loc:Text X061}" VerticalAlignment="Center" Margin="10,3,3,3" />
                                     <ComboBox x:Name="LargeThreshold" Width="96" Margin="3" SelectedIndex="1"><ComboBoxItem Tag="104857600">100 MB</ComboBoxItem><ComboBoxItem Tag="524288000">500 MB</ComboBoxItem><ComboBoxItem Tag="1073741824">1 GB</ComboBoxItem></ComboBox>
-                                    <Button Style="{StaticResource PrimaryButton}" Click="DeepScan_Click" Content="开始空间分析" />
-                                    <Button Click="PauseScan_Click" Content="暂停/继续" /><Button Click="CancelScan_Click" Content="取消" />
+                                    <Button Style="{StaticResource PrimaryButton}" Click="DeepScan_Click" Content="{loc:Text X062}" />
+                                    <Button Click="PauseScan_Click" Content="{loc:Text X063}" /><Button Click="CancelScan_Click" Content="{loc:Text X064}" />
                                 </WrapPanel>
                                 <DataGrid x:Name="DeepGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" MouseDoubleClick="OpenSelectedPath_Click">
-                                    <DataGrid.Columns><DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="54"/><DataGridTextColumn Header="大小" Binding="{Binding SizeDisplay}" Width="88"/><DataGridTextColumn Header="分类" Binding="{Binding CategoryDisplay}" Width="108"/><DataGridTextColumn Header="置信度" Binding="{Binding ConfidenceDisplay}" Width="72"/><DataGridTextColumn Header="说明" Binding="{Binding Identity}" Width="210"/><DataGridTextColumn Header="路径（双击打开）" Binding="{Binding Path}" Width="*"/></DataGrid.Columns>
+                                    <DataGrid.Columns><DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="54"/><DataGridTextColumn Header="{loc:Text X049}" Binding="{Binding SizeDisplay}" Width="88"/><DataGridTextColumn Header="{loc:Text X050}" Binding="{Binding CategoryDisplay}" Width="108"/><DataGridTextColumn Header="{loc:Text X052}" Binding="{Binding ConfidenceDisplay}" Width="72"/><DataGridTextColumn Header="{loc:Text X065}" Binding="{Binding Identity}" Width="210"/><DataGridTextColumn Header="{loc:Text X066}" Binding="{Binding Path}" Width="*"/></DataGrid.Columns>
                                 </DataGrid>
                             </Grid>
                         </TabItem>
@@ -444,9 +549,9 @@
                         <TabItem>
                             <Grid Margin="12">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <Border Background="#FFF7E8" BorderBrush="#E9D1A6" BorderThickness="1" Padding="9,6" Margin="0,0,0,8"><TextBlock Text="这些项目只供判断，永不自动勾选。双击可在资源管理器中定位。" Foreground="#8A5A19" /></Border>
+                                <Border Background="#FFF7E8" BorderBrush="#E9D1A6" BorderThickness="1" Padding="9,6" Margin="0,0,0,8"><TextBlock Text="{loc:Text X067}" Foreground="#8A5A19" /></Border>
                                 <DataGrid x:Name="LargeGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" MouseDoubleClick="OpenSelectedPath_Click">
-                                    <DataGrid.Columns><DataGridTextColumn Header="大小" Binding="{Binding SizeDisplay}" Width="90"/><DataGridTextColumn Header="类型" Binding="{Binding Identity}" Width="190"/><DataGridTextColumn Header="修改时间" Binding="{Binding ModifiedDisplay}" Width="130"/><DataGridTextColumn Header="判断依据" Binding="{Binding Evidence}" Width="240"/><DataGridTextColumn Header="路径" Binding="{Binding Path}" Width="*"/></DataGrid.Columns>
+                                    <DataGrid.Columns><DataGridTextColumn Header="{loc:Text X049}" Binding="{Binding SizeDisplay}" Width="90"/><DataGridTextColumn Header="{loc:Text X068}" Binding="{Binding Identity}" Width="190"/><DataGridTextColumn Header="{loc:Text X069}" Binding="{Binding ModifiedDisplay}" Width="130"/><DataGridTextColumn Header="{loc:Text X055}" Binding="{Binding Evidence}" Width="240"/><DataGridTextColumn Header="{loc:Text X070}" Binding="{Binding Path}" Width="*"/></DataGrid.Columns>
                                 </DataGrid>
                             </Grid>
                         </TabItem>
@@ -454,9 +559,9 @@
                         <TabItem>
                             <Grid Margin="12">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <WrapPanel Margin="0,0,0,8"><TextBlock Text="按设置中的最小大小过滤，再用 SHA-256 验证内容" VerticalAlignment="Center" Margin="3"/><Button Style="{StaticResource PrimaryButton}" Click="DuplicateScan_Click" Content="开始重复文件扫描"/><Button Click="PauseScan_Click" Content="暂停/继续"/><Button Click="CancelScan_Click" Content="取消"/></WrapPanel>
+                                <WrapPanel Margin="0,0,0,8"><TextBlock Text="{loc:Text X071}" VerticalAlignment="Center" Margin="3"/><Button Style="{StaticResource PrimaryButton}" Click="DuplicateScan_Click" Content="{loc:Text X072}"/><Button Click="PauseScan_Click" Content="{loc:Text X063}"/><Button Click="CancelScan_Click" Content="{loc:Text X064}"/></WrapPanel>
                                 <DataGrid x:Name="DuplicateGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionChanged="DuplicateGrid_SelectionChanged">
-                                    <DataGrid.Columns><DataGridTextColumn Header="潜在空间" Binding="{Binding SizeDisplay}" Width="100"/><DataGridTextColumn Header="副本数量" Binding="{Binding Paths.Count}" Width="80"/><DataGridTextColumn Header="证据" Binding="{Binding Evidence}" Width="290"/><DataGridTextColumn Header="首个路径" Binding="{Binding Path}" Width="*"/></DataGrid.Columns>
+                                    <DataGrid.Columns><DataGridTextColumn Header="{loc:Text X073}" Binding="{Binding SizeDisplay}" Width="100"/><DataGridTextColumn Header="{loc:Text X074}" Binding="{Binding Paths.Count}" Width="80"/><DataGridTextColumn Header="{loc:Text X075}" Binding="{Binding Evidence}" Width="290"/><DataGridTextColumn Header="{loc:Text X076}" Binding="{Binding Path}" Width="*"/></DataGrid.Columns>
                                 </DataGrid>
                             </Grid>
                         </TabItem>
@@ -464,38 +569,38 @@
                         <TabItem>
                             <Grid Margin="12">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <WrapPanel Margin="0,0,0,8"><TextBox x:Name="AppFilter" Width="220" TextChanged="AppFilter_TextChanged" ToolTip="按名称或发布者筛选"/><Button Click="RefreshApps_Click" Content="刷新软件列表"/><Button Style="{StaticResource DangerButton}" Click="UninstallSelected_Click" Content="调用官方卸载"/><Button Click="ScanResiduals_Click" Content="检查软件残留"/></WrapPanel>
+                                <WrapPanel Margin="0,0,0,8"><TextBox x:Name="AppFilter" Width="220" TextChanged="AppFilter_TextChanged" ToolTip="{loc:Text X077}"/><Button Click="RefreshApps_Click" Content="{loc:Text X078}"/><Button Style="{StaticResource DangerButton}" Click="UninstallSelected_Click" Content="{loc:Text X079}"/><Button Click="ScanResiduals_Click" Content="{loc:Text X080}"/></WrapPanel>
                                 <DataGrid x:Name="AppsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
-                                    <DataGrid.Columns><DataGridTextColumn Header="软件" Binding="{Binding DisplayName}" Width="220"/><DataGridTextColumn Header="版本" Binding="{Binding VersionDisplay}" Width="105"/><DataGridTextColumn Header="发布者" Binding="{Binding Publisher}" Width="170"/><DataGridTextColumn Header="登记大小" Binding="{Binding SizeDisplay}" Width="90"/><DataGridTextColumn Header="安装位置" Binding="{Binding InstallLocation}" Width="*"/></DataGrid.Columns>
+                                    <DataGrid.Columns><DataGridTextColumn Header="{loc:Text X081}" Binding="{Binding DisplayName}" Width="220"/><DataGridTextColumn Header="{loc:Text X082}" Binding="{Binding VersionDisplay}" Width="105"/><DataGridTextColumn Header="{loc:Text X083}" Binding="{Binding Publisher}" Width="170"/><DataGridTextColumn Header="{loc:Text X084}" Binding="{Binding SizeDisplay}" Width="90"/><DataGridTextColumn Header="{loc:Text X085}" Binding="{Binding InstallLocation}" Width="*"/></DataGrid.Columns>
                                 </DataGrid>
-                                <TextBlock Grid.Row="2" Text="卸载命令来自 Windows 登记信息；残留只生成候选，不会自动删除。" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" FontSize="11"/>
+                                <TextBlock Grid.Row="2" Text="{loc:Text X086}" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" FontSize="11"/>
                             </Grid>
                         </TabItem>
 
                         <TabItem>
                             <DataGrid x:Name="HistoryGrid" Margin="12" AutoGenerateColumns="False" IsReadOnly="True">
-                                <DataGrid.Columns><DataGridTextColumn Header="时间" Binding="{Binding TimeDisplay}" Width="135"/><DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="65"/><DataGridTextColumn Header="估算大小" Binding="{Binding SizeDisplay}" Width="88"/><DataGridTextColumn Header="结果" Binding="{Binding Message}" Width="220"/><DataGridTextColumn Header="路径" Binding="{Binding Path}" Width="*"/></DataGrid.Columns>
+                                <DataGrid.Columns><DataGridTextColumn Header="{loc:Text X087}" Binding="{Binding TimeDisplay}" Width="135"/><DataGridTextColumn Header="{loc:Text X088}" Binding="{Binding StatusDisplay}" Width="65"/><DataGridTextColumn Header="{loc:Text X089}" Binding="{Binding SizeDisplay}" Width="88"/><DataGridTextColumn Header="{loc:Text X090}" Binding="{Binding Message}" Width="220"/><DataGridTextColumn Header="{loc:Text X070}" Binding="{Binding Path}" Width="*"/></DataGrid.Columns>
                             </DataGrid>
                         </TabItem>
 
                         <TabItem>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel MaxWidth="650" HorizontalAlignment="Left" Margin="16">
-                                    <TextBlock Text="隐私与联网" FontSize="16" FontWeight="SemiBold" />
-                                    <TextBlock Text="不收集遥测，不上传扫描结果。更新检查每天最多访问一次签名版本清单。" TextWrapping="Wrap" Margin="0,6,0,12" Foreground="{StaticResource MutedBrush}" />
-                                    <CheckBox x:Name="EnableUpdateChecks" Content="每天最多检查一次签名更新清单" Margin="0,0,0,10" />
-                                    <Button HorizontalAlignment="Left" Click="CheckUpdate_Click" Content="立即检查更新" />
+                                    <TextBlock Text="{loc:Text X091}" FontSize="16" FontWeight="SemiBold" />
+                                    <TextBlock Text="{loc:Text X092}" TextWrapping="Wrap" Margin="0,6,0,12" Foreground="{StaticResource MutedBrush}" />
+                                    <CheckBox x:Name="EnableUpdateChecks" Content="{loc:Text X093}" Margin="0,0,0,10" />
+                                    <Button HorizontalAlignment="Left" Click="CheckUpdate_Click" Content="{loc:Text X094}" />
                                     <Separator Margin="0,14" />
-                                    <TextBlock Text="扫描与记录" FontSize="16" FontWeight="SemiBold" />
-                                    <WrapPanel Margin="0,8,0,0"><TextBlock Text="大文件阈值" VerticalAlignment="Center" Width="105"/><ComboBox x:Name="SettingsLargeThreshold" Width="120"><ComboBoxItem Tag="104857600">100 MB</ComboBoxItem><ComboBoxItem Tag="524288000">500 MB</ComboBoxItem><ComboBoxItem Tag="1073741824">1 GB</ComboBoxItem></ComboBox></WrapPanel>
-                                    <WrapPanel Margin="0,6,0,0"><TextBlock Text="重复文件阈值" VerticalAlignment="Center" Width="105"/><ComboBox x:Name="DuplicateThreshold" Width="120"><ComboBoxItem Tag="52428800">50 MB</ComboBoxItem><ComboBoxItem Tag="104857600">100 MB</ComboBoxItem><ComboBoxItem Tag="524288000">500 MB</ComboBoxItem></ComboBox></WrapPanel>
-                                    <WrapPanel Margin="0,6,0,10"><TextBlock Text="记录保留" VerticalAlignment="Center" Width="105"/><ComboBox x:Name="HistoryRetention" Width="120"><ComboBoxItem Tag="7">7 天</ComboBoxItem><ComboBoxItem Tag="30">30 天</ComboBoxItem><ComboBoxItem Tag="90">90 天</ComboBoxItem></ComboBox></WrapPanel>
-                                    <Button HorizontalAlignment="Left" Click="SaveSettings_Click" Content="保存设置" />
+                                    <TextBlock Text="{loc:Text X095}" FontSize="16" FontWeight="SemiBold" />
+                                    <WrapPanel Margin="0,8,0,0"><TextBlock Text="{loc:Text X061}" VerticalAlignment="Center" Width="105"/><ComboBox x:Name="SettingsLargeThreshold" Width="120"><ComboBoxItem Tag="104857600">100 MB</ComboBoxItem><ComboBoxItem Tag="524288000">500 MB</ComboBoxItem><ComboBoxItem Tag="1073741824">1 GB</ComboBoxItem></ComboBox></WrapPanel>
+                                    <WrapPanel Margin="0,6,0,0"><TextBlock Text="{loc:Text X096}" VerticalAlignment="Center" Width="105"/><ComboBox x:Name="DuplicateThreshold" Width="120"><ComboBoxItem Tag="52428800">50 MB</ComboBoxItem><ComboBoxItem Tag="104857600">100 MB</ComboBoxItem><ComboBoxItem Tag="524288000">500 MB</ComboBoxItem></ComboBox></WrapPanel>
+                                    <WrapPanel Margin="0,6,0,10"><TextBlock Text="{loc:Text X097}" VerticalAlignment="Center" Width="105"/><ComboBox x:Name="HistoryRetention" Width="120"><ComboBoxItem Tag="7" Content="{loc:Text X107}" /><ComboBoxItem Tag="30" Content="{loc:Text X108}" /><ComboBoxItem Tag="90" Content="{loc:Text X109}" /></ComboBox></WrapPanel>
+                                    <Button HorizontalAlignment="Left" Click="SaveSettings_Click" Content="{loc:Text X098}" />
                                     <Separator Margin="0,14" />
-                                    <TextBlock Text="本地数据" FontSize="16" FontWeight="SemiBold" />
-                                    <TextBlock Text="便携版仍会把设置、清理记录和最新扫描快照保存在当前用户 LocalAppData。" TextWrapping="Wrap" Margin="0,6,0,8" Foreground="{StaticResource MutedBrush}"/>
+                                    <TextBlock Text="{loc:Text X099}" FontSize="16" FontWeight="SemiBold" />
+                                    <TextBlock Text="{loc:Text X100}" TextWrapping="Wrap" Margin="0,6,0,8" Foreground="{StaticResource MutedBrush}"/>
                                     <TextBlock x:Name="DataPathText" Foreground="#667085" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                    <Button Style="{StaticResource DangerButton}" HorizontalAlignment="Left" Click="ClearLocalData_Click" Content="清除本软件本地数据" />
+                                    <Button Style="{StaticResource DangerButton}" HorizontalAlignment="Left" Click="ClearLocalData_Click" Content="{loc:Text X101}" />
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>
@@ -503,7 +608,7 @@
 
                     <Border x:Name="StatusBar" Grid.Row="2" Background="#F1F3F6" BorderBrush="#D7DCE5" BorderThickness="0,1,0,0" Padding="12,0">
                         <Grid>
-                            <TextBlock x:Name="StatusText" Text="就绪。当前未执行任何扫描或清理。" Foreground="{StaticResource MutedBrush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,150,0" />
+                            <TextBlock x:Name="StatusText" Text="{loc:Text X102}" Foreground="{StaticResource MutedBrush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,150,0" />
                             <ProgressBar x:Name="ScanProgressBar" Style="{StaticResource ScanProgress}" Width="130" Minimum="0" Maximum="100" Value="0" IsIndeterminate="True" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
                     </Border>

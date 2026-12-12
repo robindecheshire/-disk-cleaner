@@ -69,6 +69,8 @@
     <Compile Include="MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Localization\UiText.cs" />
+    <Compile Include="Localization\RuleText.cs" />
     <Compile Include="Models\Models.cs" />
     <Compile Include="Rules\RuleEngine.cs" />
     <Compile Include="Scanning\CandidateScanner.cs" />

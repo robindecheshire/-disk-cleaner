@@ -1,3 +1,4 @@
+using DiskCleanupAssistant.Localization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -121,12 +122,12 @@ namespace DiskCleanupAssistant.Scanning
                             Confidence = ConfidenceLevel.High,
                             SelectionTier = SelectionTier.Never,
                             RecommendedAction = ActionKind.None,
-                            Owner = "多个位置",
-                            Identity = "内容完全一致的大文件组",
-                            SuspectedPurpose = "可能是重复下载、复制或备份，但不同路径可能承担不同用途",
-                            Evidence = "大小、首尾抽样和完整 SHA-256 均一致：" + exact.Key,
-                            DeletionImpact = "只能由用户明确指定保留及删除哪个副本",
-                            Recommendation = "逐一查看所有路径；软件不会自动选择任何副本",
+                            Owner = UiText.Get("多个位置"),
+                            Identity = UiText.Get("内容完全一致的大文件组"),
+                            SuspectedPurpose = UiText.Get("可能是重复下载、复制或备份，但不同路径可能承担不同用途"),
+                            Evidence = UiText.Get("大小、首尾抽样和完整 SHA-256 均一致：") + exact.Key,
+                            DeletionImpact = UiText.Get("只能由用户明确指定保留及删除哪个副本"),
+                            Recommendation = UiText.Get("逐一查看所有路径；软件不会自动选择任何副本"),
                             SizeComplete = true,
                             Fingerprint = exact.Key,
                             RuleId = "exact-duplicate"

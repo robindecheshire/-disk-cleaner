@@ -1,3 +1,5 @@
+using System.Globalization;
+using DiskCleanupAssistant.Localization;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -12,6 +14,7 @@ namespace DiskCleanupAssistant
         {
             AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
             AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
+            UiText.Initialize(e.Args, CultureInfo.CurrentUICulture);
             base.OnStartup(e);
             if (e.Args.Length >= 3 && e.Args[0] == "--elevated-executor")
             {

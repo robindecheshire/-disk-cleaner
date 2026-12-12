@@ -1,3 +1,4 @@
+using DiskCleanupAssistant.Localization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -37,7 +38,7 @@ namespace DiskCleanupAssistant.Uninstall
         {
             if (app == null) throw new ArgumentNullException("app");
             var raw = !string.IsNullOrWhiteSpace(app.QuietUninstallString) ? app.QuietUninstallString : app.UninstallString;
-            if (string.IsNullOrWhiteSpace(raw)) throw new InvalidOperationException("软件没有登记卸载命令");
+            if (string.IsNullOrWhiteSpace(raw)) throw new InvalidOperationException(UiText.Get("软件没有登记卸载命令"));
 
             string executable;
             string arguments;
@@ -53,7 +54,7 @@ namespace DiskCleanupAssistant.Uninstall
                 var systemCandidate = Path.Combine(Environment.SystemDirectory, executable);
                 if (File.Exists(systemCandidate)) executable = systemCandidate;
             }
-            if (!File.Exists(executable)) throw new FileNotFoundException("卸载程序不存在", executable);
+            if (!File.Exists(executable)) throw new FileNotFoundException(UiText.Get("卸载程序不存在"), executable);
 
             return Process.Start(new ProcessStartInfo(executable, arguments)
             {
@@ -100,10 +101,10 @@ namespace DiskCleanupAssistant.Uninstall
                     SizeBytes = stats.SizeBytes, Category = CandidateCategory.SoftwareResidual, Risk = RiskLevel.High,
                     Confidence = string.Equals(path, app.InstallLocation, StringComparison.OrdinalIgnoreCase) ? ConfidenceLevel.High : ConfidenceLevel.Medium,
                     SelectionTier = SelectionTier.Never, RecommendedAction = ActionKind.None, Owner = app.DisplayName,
-                    Identity = app.DisplayName + " 的疑似卸载残留", SuspectedPurpose = "可能包含配置、缓存、更新器或用户数据",
-                    Evidence = string.Equals(path, app.InstallLocation, StringComparison.OrdinalIgnoreCase) ? "软件登记的安装位置在卸载后仍存在" : "AppData目录名与软件或发布者名称相似",
-                    DeletionImpact = "可能丢失设置、存档或用户数据，因此不会自动选择",
-                    Recommendation = "先查看第一层内容，确认不再使用该软件后再判断", ModifiedUtc = stats.LatestWriteUtc,
+                    Identity = app.DisplayName + UiText.Get(" 的疑似卸载残留"), SuspectedPurpose = UiText.Get("可能包含配置、缓存、更新器或用户数据"),
+                    Evidence = string.Equals(path, app.InstallLocation, StringComparison.OrdinalIgnoreCase) ? UiText.Get("软件登记的安装位置在卸载后仍存在") : UiText.Get("AppData目录名与软件或发布者名称相似"),
+                    DeletionImpact = UiText.Get("可能丢失设置、存档或用户数据，因此不会自动选择"),
+                    Recommendation = UiText.Get("先查看第一层内容，确认不再使用该软件后再判断"), ModifiedUtc = stats.LatestWriteUtc,
                     SizeComplete = stats.Complete, Fingerprint = CandidateScanner.BuildFingerprint(path, stats.SizeBytes, stats.LatestWriteUtc), RuleId = "uninstall-residual"
                 });
             }
@@ -116,7 +117,7 @@ namespace DiskCleanupAssistant.Uninstall
             if (command.StartsWith("\""))
             {
                 var end = command.IndexOf('"', 1);
-                if (end < 1) throw new FormatException("卸载命令引号不完整");
+                if (end < 1) throw new FormatException(UiText.Get("卸载命令引号不完整"));
                 executable = command.Substring(1, end - 1);
                 arguments = command.Substring(end + 1).Trim();
             }

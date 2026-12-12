@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Globalization;
+using DiskCleanupAssistant.Localization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +27,8 @@ namespace DiskCleanupAssistant.Tests
         {
             AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
             AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
+            UiText.Initialize(new string[0], CultureInfo.GetCultureInfo("zh-CN"));
+            Run("界面语言遵循系统显示语言并有英文回退", UiLanguageFollowsWindows);
             Run("内嵌规则可以加载", RulesLoad);
             Run("近期内容不会让明确缓存目录从快速扫描消失", WholeRootCacheIsReported);
             Run("快速扫描进度按规则数量真实推进", QuickScanReportsProgress);
@@ -109,6 +113,27 @@ namespace DiskCleanupAssistant.Tests
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 5) { return; }
             Assert(false, "拒绝访问不应按取消授权处理");
+        }
+
+        private static void UiLanguageFollowsWindows()
+        {
+            var noOverride = new string[0];
+            Assert(UiText.LanguageFor(noOverride, CultureInfo.GetCultureInfo("zh-CN")) == "zh", "简中系统必须使用中文");
+            Assert(UiText.LanguageFor(noOverride, CultureInfo.GetCultureInfo("en-US")) == "en", "英文系统必须使用英文");
+            Assert(UiText.LanguageFor(noOverride, CultureInfo.GetCultureInfo("ja-JP")) == "en", "未支持语言必须回退至英文");
+            Assert(UiText.LanguageFor(new[] { "--lang", "en" }, CultureInfo.GetCultureInfo("zh-CN")) == "en", "英文预览参数未生效");
+            UiText.Initialize(new[] { "--lang", "en" }, CultureInfo.GetCultureInfo("zh-CN"));
+            try
+            {
+                Assert(UiText.Get("清理已选") == "Clean selected", "动作名称未翻译");
+                foreach (var rule in new RuleEngine().Rules)
+                {
+                    var fields = new[] { rule.Owner, rule.Identity, rule.Purpose, rule.Evidence, rule.Impact, rule.Recommendation };
+                    Assert(fields.All(field => !string.IsNullOrWhiteSpace(field) &&
+                        field.All(character => character < '\u4e00' || character > '\u9fff')), "规则未翻译：" + rule.Id);
+                }
+            }
+            finally { UiText.Initialize(noOverride, CultureInfo.GetCultureInfo("zh-CN")); }
         }
 
         private static void RulesLoad()

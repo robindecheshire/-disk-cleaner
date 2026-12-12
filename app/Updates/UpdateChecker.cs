@@ -1,3 +1,4 @@
+using DiskCleanupAssistant.Localization;
 using System;
 using System.IO;
 using System.Net.Http;
@@ -38,7 +39,7 @@ namespace DiskCleanupAssistant.Updates
                 var json = await client.GetStringAsync(ManifestUrl).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 var manifest = Parse(json);
-                if (!Verify(manifest)) throw new CryptographicException("更新清单签名无效");
+                if (!Verify(manifest)) throw new CryptographicException(UiText.Get("更新清单签名无效"));
                 var current = new Version(Assembly.GetExecutingAssembly().GetName().Version.ToString());
                 Version remote;
                 return Version.TryParse(manifest.Version, out remote) && remote > current ? manifest : null;

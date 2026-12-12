@@ -1,3 +1,4 @@
+using DiskCleanupAssistant.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -38,10 +39,11 @@ namespace DiskCleanupAssistant
         private Dictionary<string, string> _quickResultVolumes;
         private ICollectionView _candidateView;
         private bool _candidateSummaryQueued;
+        private bool _quickScanActive;
         private readonly ObservableCollection<CandidateRecord> _duplicates = new ObservableCollection<CandidateRecord>();
         private readonly ObservableCollection<InstalledAppRecord> _apps = new ObservableCollection<InstalledAppRecord>();
         private readonly ObservableCollection<CleanupHistoryEntry> _history = new ObservableCollection<CleanupHistoryEntry>();
-        private readonly string[] _titles = { "首页", "快速清理", "空间分析", "大文件与疑似项", "重复文件", "软件卸载", "清理记录", "设置" };
+        private readonly string[] _titles = { UiText.Get("首页"), UiText.Get("快速清理"), UiText.Get("空间分析"), UiText.Get("大文件与疑似项"), UiText.Get("重复文件"), UiText.Get("软件卸载"), UiText.Get("清理记录"), UiText.Get("设置") };
         private CancellationTokenSource _scanCancellation;
         private ScanPauseController _scanPause;
         private ICollectionView _largeView;
@@ -111,7 +113,7 @@ namespace DiskCleanupAssistant
             if (string.IsNullOrWhiteSpace(root)) return;
             SelectDriveChoice(DriveSelector, root);
             NavigateToPage(1);
-            StatusText.Text = "已选择 " + root + "；点击“开始快速扫描”后进行只读扫描。";
+            StatusText.Text = UiText.Get("已选择 ") + root + UiText.Get("；点击“开始快速扫描”后进行只读扫描。");
         }
 
         private void DriveScope_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -121,7 +123,7 @@ namespace DiskCleanupAssistant
             UpdateDriveCardSelection(roots);
             UpdateSelectionControls();
             if (roots.Count > 0 && _quickResultVolumes != null && !QuickResultsMatchScope())
-                StatusText.Text = "扫描范围已变更。请重新快速扫描，再处理这个范围的候选。";
+                StatusText.Text = UiText.Get("扫描范围已变更。请重新快速扫描，再处理这个范围的候选。");
         }
 
         private bool QuickResultsMatchScope()
@@ -134,29 +136,37 @@ namespace DiskCleanupAssistant
         private async Task StartQuickScanAsync(List<string> roots)
         {
             if (_busy) return;
-            if (roots == null || roots.Count == 0) { MessageBox.Show("没有可扫描的本地磁盘。", "磁盘清理助手"); return; }
+            if (roots == null || roots.Count == 0) { MessageBox.Show(UiText.Get("没有可扫描的本地磁盘。"), UiText.Get("磁盘清理助手")); return; }
             PageTabs.SelectedIndex = 1;
             PageTitle.Text = _titles[1];
             SetSelectedNavigation(1);
             var volumes = roots.ToDictionary(root => root, NativeMethods.GetLocalVolumeId, StringComparer.OrdinalIgnoreCase);
             if (volumes.Values.Any(string.IsNullOrEmpty))
             {
-                StatusText.Text = "部分磁盘已离线或不是本地磁盘。请刷新磁盘列表后重试。";
+                StatusText.Text = UiText.Get("部分磁盘已离线或不是本地磁盘。请刷新磁盘列表后重试。");
                 return;
             }
             _quickResultVolumes = null;
-            if (await RunScanAsync(_candidates,
-                (token, pause) => _scanner.QuickScanAsync(roots, CreateProgress(_candidates), pause, token),
-                "正在扫描所选磁盘的已知垃圾与缓存…"))
-                _quickResultVolumes = volumes;
-            UpdateSelectionControls();
+            _quickScanActive = true;
+            try
+            {
+                if (await RunScanAsync(_candidates,
+                    (token, pause) => _scanner.QuickScanAsync(roots, CreateProgress(_candidates), pause, token),
+                    UiText.Get("正在扫描所选磁盘的已知垃圾与缓存…")))
+                    _quickResultVolumes = volumes;
+            }
+            finally
+            {
+                _quickScanActive = false;
+                UpdateSelectionControls();
+            }
         }
 
         private List<string> AvailableSelectedRoots()
         {
             var roots = SelectedRoots();
             if (roots.Count > 0 && roots.All(root => NativeMethods.GetLocalVolumeId(root) != null)) return roots;
-            StatusText.Text = "所选范围没有可用的已确认本地磁盘，请刷新磁盘列表后重试。";
+            StatusText.Text = UiText.Get("所选范围没有可用的已确认本地磁盘，请刷新磁盘列表后重试。");
             return new List<string>();
         }
 
@@ -191,7 +201,7 @@ namespace DiskCleanupAssistant
             var threshold = SelectedLong(LargeThreshold, _settings.LargeFileThresholdBytes);
             await RunScanAsync(_inventory,
                 (token, pause) => _scanner.DeepScanAsync(roots, threshold, CreateProgress(_inventory), pause, token),
-                "正在分析空间占用；结果只供查看…");
+                UiText.Get("正在分析空间占用；结果只供查看…"));
         }
 
         private async void DuplicateScan_Click(object sender, RoutedEventArgs e)
@@ -199,7 +209,7 @@ namespace DiskCleanupAssistant
             if (_busy) return;
             var roots = AvailableSelectedRoots();
             if (roots.Count == 0) return;
-            SetBusy(true, "正在查找大文件并计算重复哈希…");
+            SetBusy(true, UiText.Get("正在查找大文件并计算重复哈希…"));
             _scanCancellation = new CancellationTokenSource();
             _scanPause = new ScanPauseController();
             _duplicates.Clear();
@@ -207,12 +217,12 @@ namespace DiskCleanupAssistant
             {
                 var snapshot = await _duplicateScanner.ScanAsync(roots, _settings.DuplicateFileThresholdBytes, CreateProgress(_duplicates), _scanPause, _scanCancellation.Token);
                 ReplaceCollection(_duplicates, snapshot.Candidates);
-                StatusText.Text = string.Format("重复扫描完成：{0} 组，检查 {1:N0} 项，权限跳过 {2} 项，耗时 {3:0.0} 秒。",
+                StatusText.Text = string.Format(UiText.Get("重复扫描完成：{0} 组，检查 {1:N0} 项，权限跳过 {2} 项，耗时 {3:0.0} 秒。"),
                     snapshot.Candidates.Count, snapshot.EntriesExamined, snapshot.PermissionSkips, snapshot.ElapsedSeconds);
                 _store.SaveSnapshot(snapshot);
             }
-            catch (OperationCanceledException) { StatusText.Text = "重复文件扫描已取消；当前显示的是不完整结果，未执行任何清理。"; }
-            catch (Exception ex) { ShowError("重复文件扫描失败", ex); }
+            catch (OperationCanceledException) { StatusText.Text = UiText.Get("重复文件扫描已取消；当前显示的是不完整结果，未执行任何清理。"); }
+            catch (Exception ex) { ShowError(UiText.Get("重复文件扫描失败"), ex); }
             finally { DisposeScanControl(); SetBusy(false, null); }
         }
 
@@ -246,12 +256,12 @@ namespace DiskCleanupAssistant
                 }
                 else _largeView.Refresh();
                 _store.SaveSnapshot(snapshot);
-                StatusText.Text = string.Format("扫描完成：发现 {0} 项，检查 {1:N0} 项，权限跳过 {2} 项，耗时 {3:0.0} 秒。所有候选默认未选择。",
+                StatusText.Text = string.Format(UiText.Get("扫描完成：发现 {0} 项，检查 {1:N0} 项，权限跳过 {2} 项，耗时 {3:0.0} 秒。所有候选默认未选择。"),
                     snapshot.Candidates.Count, snapshot.EntriesExamined, snapshot.PermissionSkips, snapshot.ElapsedSeconds);
                 completed = true;
             }
-            catch (OperationCanceledException) { StatusText.Text = "扫描已取消；当前显示的是不完整结果，未执行任何清理。"; }
-            catch (Exception ex) { ShowError("扫描失败", ex); }
+            catch (OperationCanceledException) { StatusText.Text = UiText.Get("扫描已取消；当前显示的是不完整结果，未执行任何清理。"); }
+            catch (Exception ex) { ShowError(UiText.Get("扫描失败"), ex); }
             finally { DisposeScanControl(); SetBusy(false, null); }
             return completed;
         }
@@ -275,13 +285,13 @@ namespace DiskCleanupAssistant
                     ScanProgressBar.IsIndeterminate = false;
                     ScanProgressBar.Maximum = p.TotalSteps;
                     ScanProgressBar.Value = Math.Min(p.CompletedSteps, p.TotalSteps);
-                    StatusText.Text = string.Format("扫描进度 {0}/{1}：已检查 {2:N0} 项，发现 {3} 个候选，权限跳过 {4} 项：{5}",
+                    StatusText.Text = string.Format(UiText.Get("扫描进度 {0}/{1}：已检查 {2:N0} 项，发现 {3} 个候选，权限跳过 {4} 项：{5}"),
                         p.CompletedSteps, p.TotalSteps, p.EntriesExamined, p.CandidatesFound, p.PermissionSkips, p.CurrentPath);
                 }
                 else
                 {
                     ScanProgressBar.IsIndeterminate = true;
-                    StatusText.Text = string.Format("已检查 {0:N0} 项，发现 {1} 个候选，权限跳过 {2} 项：{3}",
+                    StatusText.Text = string.Format(UiText.Get("已检查 {0:N0} 项，发现 {1} 个候选，权限跳过 {2} 项：{3}"),
                         p.EntriesExamined, p.CandidatesFound, p.PermissionSkips, p.CurrentPath);
                 }
             });
@@ -294,10 +304,10 @@ namespace DiskCleanupAssistant
             var cacheBytes = _candidates.Where(c => c.Category == CandidateCategory.RebuildableCache).Sum(c => c.SizeBytes);
             var reviewCount = _candidates.Count(c => !_ruleEngine.MayAutoSelect(c, SelectionTier.Balanced));
 
-            QuickFoundValue.Text = _candidates.Count == 0 ? "尚未发现" : SizeFormatter.Format(foundBytes) + " · " + _candidates.Count + " 项";
-            QuickSafeValue.Text = safe.Count == 0 ? "0 B" : SizeFormatter.Format(safe.Sum(c => c.SizeBytes)) + " · " + safe.Count + " 项";
+            QuickFoundValue.Text = _candidates.Count == 0 ? UiText.Get("尚未发现") : SizeFormatter.Format(foundBytes) + " · " + _candidates.Count + UiText.Get(" 项");
+            QuickSafeValue.Text = safe.Count == 0 ? "0 B" : SizeFormatter.Format(safe.Sum(c => c.SizeBytes)) + " · " + safe.Count + UiText.Get(" 项");
             QuickCacheValue.Text = cacheBytes == 0 ? "0 B" : SizeFormatter.Format(cacheBytes);
-            QuickReviewValue.Text = reviewCount == 0 ? "0 项" : reviewCount + " 项";
+            QuickReviewValue.Text = reviewCount == 0 ? UiText.Get("0 项") : reviewCount + UiText.Get(" 项");
         }
 
         private void ConservativeSelect_Click(object sender, RoutedEventArgs e)
@@ -305,7 +315,7 @@ namespace DiskCleanupAssistant
             foreach (var item in _candidateView.Cast<CandidateRecord>().ToList())
                 item.IsSelected = _ruleEngine.MayAutoSelect(item, SelectionTier.Conservative);
             var selected = _candidates.Where(c => c.IsSelected).ToList();
-            StatusText.Text = string.Format("保守选择了 {0} 项，预计 {1}。未知文件、个人资料、软件残留、重复项和系统托管项未选择。",
+            StatusText.Text = string.Format(UiText.Get("保守选择了 {0} 项，预计 {1}。未知文件、个人资料、软件残留、重复项和系统托管项未选择。"),
                 selected.Count, SizeFormatter.Format(selected.Sum(c => c.SizeBytes)));
             UpdateSelectionControls();
         }
@@ -316,8 +326,8 @@ namespace DiskCleanupAssistant
             var shouldSelect = selectable.Count > 0 && !selectable.All(c => c.IsSelected);
             foreach (var item in selectable) item.IsSelected = shouldSelect;
             StatusText.Text = shouldSelect
-                ? "已选择当前列表中所有可执行项目。请先阅读重要项目的说明，再点击清理已选。"
-                : "已取消全选。";
+                ? UiText.Get("已选择当前列表中所有可执行项目。请先阅读重要项目的说明，再点击清理已选。")
+                : UiText.Get("已取消全选。");
             UpdateSelectionControls();
         }
 
@@ -354,21 +364,49 @@ namespace DiskCleanupAssistant
             var allSelected = selectable.Count > 0 && selectable.All(c => c.IsSelected);
             var scanning = _scanCancellation != null;
 
-            QuickScanButton.Content = hasCandidates ? "重新扫描" : "开始快速扫描";
+            QuickScanButton.Content = hasCandidates ? UiText.Get("重新扫描") : UiText.Get("开始快速扫描");
+            UpdateEmptyCandidates(visible.Count);
             var actionable = !_busy && QuickResultsMatchScope();
             QuickScanButton.IsEnabled = !_busy;
             ConservativeSelectButton.IsEnabled = visible.Count > 0 && actionable;
             ToggleSelectAllButton.IsEnabled = selectable.Count > 0 && actionable;
-            ToggleSelectAllButton.Content = allSelected ? "取消当前选择" : "选择当前结果";
-            SelectionSummary.Text = string.Format("显示 {0}/{1} 项 · 已选 {2} 项（其中 {3} 项被筛选隐藏） · 预计 {4}",
+            ToggleSelectAllButton.Content = allSelected ? UiText.Get("取消当前选择") : UiText.Get("选择当前结果");
+            SelectionSummary.Text = string.Format(UiText.Get("显示 {0}/{1} 项 · 已选 {2} 项（其中 {3} 项被筛选隐藏） · 预计 {4}"),
                 visible.Count, _candidates.Count, selectedCount, selectedCount - visible.Count(item => item.IsSelected),
                 SizeFormatter.Format(_candidates.Where(item => item.IsSelected).Sum(item => item.SizeBytes)));
             CleanSelectedButton.IsEnabled = selectedCount > 0 && actionable;
-            CleanSelectedButton.Content = selectedCount > 0 ? "清理已选(" + selectedCount + ")" : "清理已选";
+            CleanSelectedButton.Content = selectedCount > 0 ? UiText.Get("清理已选(") + selectedCount + ")" : UiText.Get("清理已选");
             QuickCancelScanButton.Visibility = scanning ? Visibility.Visible : Visibility.Collapsed;
 
             QuickScanButton.Style = hasCandidates ? (Style)FindResource(typeof(Button)) : (Style)FindResource("PrimaryButton");
             CleanSelectedButton.Style = hasCandidates ? (Style)FindResource("PrimaryButton") : (Style)FindResource(typeof(Button));
+        }
+
+        private void UpdateEmptyCandidates(int visibleCount)
+        {
+            if (EmptyCandidatesPanel == null) return;
+            EmptyCandidatesPanel.Visibility = visibleCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (visibleCount > 0) return;
+            if (_quickScanActive)
+            {
+                EmptyCandidatesTitle.Text = UiText.Get("正在查找候选项…");
+                EmptyCandidatesHint.Text = UiText.Get("结果会在扫描过程中显示。");
+            }
+            else if (_candidates.Count > 0)
+            {
+                EmptyCandidatesTitle.Text = UiText.Get("没有匹配的候选项");
+                EmptyCandidatesHint.Text = UiText.Get("试试其他关键词或风险筛选。");
+            }
+            else if (_quickResultVolumes != null && QuickResultsMatchScope())
+            {
+                EmptyCandidatesTitle.Text = UiText.Get("这次扫描没有找到候选项");
+                EmptyCandidatesHint.Text = UiText.Get("可以更换磁盘范围，或到空间分析查看占用。");
+            }
+            else
+            {
+                EmptyCandidatesTitle.Text = UiText.Get("还没有扫描结果");
+                EmptyCandidatesHint.Text = UiText.Get("选择扫描范围并开始扫描。不会删除任何文件。");
+            }
         }
 
         private async void ExecuteCleanup_Click(object sender, RoutedEventArgs e)
@@ -380,14 +418,14 @@ namespace DiskCleanupAssistant
         {
             var dialog = new Window
             {
-                Owner = this, Title = permanent ? "第一次确认：永久删除" : "确认完整清理计划",
+                Owner = this, Title = permanent ? UiText.Get("第一次确认：永久删除") : UiText.Get("确认完整清理计划"),
                 Width = 760, Height = 560, MinWidth = 480, MinHeight = 320,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false
             };
             var panel = new DockPanel { Margin = new Thickness(16) };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var cancel = new Button { Content = "返回选择", IsCancel = true, MinWidth = 100 };
-            var confirm = new Button { Content = "确认上述全部目标", MinWidth = 160 };
+            var cancel = new Button { Content = UiText.Get("返回选择"), IsCancel = true, MinWidth = 100 };
+            var confirm = new Button { Content = UiText.Get("确认上述全部目标"), MinWidth = 160 };
             confirm.Click += (sender, args) => dialog.DialogResult = true;
             buttons.Children.Add(cancel);
             buttons.Children.Add(confirm);
@@ -418,43 +456,43 @@ namespace DiskCleanupAssistant
             if (_busy) return;
             if (!QuickResultsMatchScope())
             {
-                StatusText.Text = "请在当前磁盘范围完成快速扫描后再执行清理。";
+                StatusText.Text = UiText.Get("请在当前磁盘范围完成快速扫描后再执行清理。");
                 return;
             }
             CandidateGrid.CommitEdit(DataGridEditingUnit.Cell, true);
             CandidateGrid.CommitEdit(DataGridEditingUnit.Row, true);
             if (!QuickVolumesStillMatch())
             {
-                StatusText.Text = "磁盘已替换或断开，请重新扫描后再清理。";
+                StatusText.Text = UiText.Get("磁盘已替换或断开，请重新扫描后再清理。");
                 return;
             }
             var selected = _candidates.Where(c => c.IsSelected).ToList();
-            if (selected.Count == 0) { MessageBox.Show("请先查看说明并主动选择候选项。", "没有已选项目"); return; }
+            if (selected.Count == 0) { MessageBox.Show(UiText.Get("请先查看说明并主动选择候选项。"), UiText.Get("没有已选项目")); return; }
             var unsupported = selected.Where(c => c.RecommendedAction != ActionKind.Recycle && (!(!permanent && c.RecommendedAction == ActionKind.OfficialTool))).ToList();
             if (unsupported.Count > 0)
             {
-                MessageBox.Show("所选项目包含仅供查看的高风险内容，已停止执行。请取消这些项目后重试。", "安全边界", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(UiText.Get("所选项目包含仅供查看的高风险内容，已停止执行。请取消这些项目后重试。"), UiText.Get("安全边界"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            var lines = selected.Select(c => c.Id + "  " + c.SizeDisplay + "  风险：" + c.RiskDisplay + "\n" + c.Path +
-                "\n" + c.Identity + "\n清理影响：" + c.DeletionImpact + "\n");
-            var prompt = "即将处理以下精确目标：\n\n" + string.Join("\n", lines) +
-                         "\n\n预计大小：" + SizeFormatter.Format(selected.Sum(c => c.SizeBytes)) +
-                         (permanent ? "\n这些目标将永久删除，无法从回收站恢复。是否继续？" : "\n普通文件将进入回收站；系统托管项只打开官方入口。是否继续？");
+            var lines = selected.Select(c => c.Id + "  " + c.SizeDisplay + UiText.Get("  风险：") + c.RiskDisplay + "\n" + c.Path +
+                "\n" + c.Identity + UiText.Get("\n清理影响：") + c.DeletionImpact + "\n");
+            var prompt = UiText.Get("即将处理以下精确目标：\n\n") + string.Join("\n", lines) +
+                         UiText.Get("\n\n预计大小：") + SizeFormatter.Format(selected.Sum(c => c.SizeBytes)) +
+                         (permanent ? UiText.Get("\n这些目标将永久删除，无法从回收站恢复。是否继续？") : UiText.Get("\n普通文件将进入回收站；系统托管项只打开官方入口。是否继续？"));
             if (!ConfirmCleanupPlan(prompt, permanent)) return;
-            if (permanent && MessageBox.Show("这是第二次确认。永久删除后无法由本软件恢复。确定执行上述精确路径吗？",
-                "第二次确认：不可恢复", MessageBoxButton.YesNo, MessageBoxImage.Stop) != MessageBoxResult.Yes) return;
+            if (permanent && MessageBox.Show(UiText.Get("这是第二次确认。永久删除后无法由本软件恢复。确定执行上述精确路径吗？"),
+                UiText.Get("第二次确认：不可恢复"), MessageBoxButton.YesNo, MessageBoxImage.Stop) != MessageBoxResult.Yes) return;
 
             if (!QuickVolumesStillMatch())
             {
-                StatusText.Text = "确认期间磁盘发生变化，未执行清理。请重新扫描。";
+                StatusText.Text = UiText.Get("确认期间磁盘发生变化，未执行清理。请重新扫描。");
                 return;
             }
             var originalActions = selected.ToDictionary(c => c, c => c.RecommendedAction);
             if (permanent) foreach (var item in selected) item.RecommendedAction = ActionKind.Permanent;
 
-            SetBusy(true, permanent ? "正在再次复核并永久删除已选项目…" : "正在即时复核并处理已选项目…");
+            SetBusy(true, permanent ? UiText.Get("正在再次复核并永久删除已选项目…") : UiText.Get("正在即时复核并处理已选项目…"));
             var before = TotalFreeBytes();
             try
             {
@@ -477,11 +515,11 @@ namespace DiskCleanupAssistant
                 var skipped = results.Count(r => r.Status == ActionStatus.Skipped);
                 var failed = results.Count(r => r.Status == ActionStatus.Failed);
                 var delta = Math.Max(0, after - before);
-                StatusText.Text = string.Format("处理完成：成功 {0}，跳过 {1}，失败 {2}；磁盘可用空间实测增加 {3}。", success, skipped, failed, SizeFormatter.Format(delta));
-                MessageBox.Show(StatusText.Text + "\n\n详细结果已写入“清理记录”。", "清理完成", MessageBoxButton.OK,
+                StatusText.Text = string.Format(UiText.Get("处理完成：成功 {0}，跳过 {1}，失败 {2}；磁盘可用空间实测增加 {3}。"), success, skipped, failed, SizeFormatter.Format(delta));
+                MessageBox.Show(StatusText.Text + UiText.Get("\n\n详细结果已写入“清理记录”。"), UiText.Get("清理完成"), MessageBoxButton.OK,
                     failed > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
             }
-            catch (Exception ex) { ShowError("清理执行失败", ex); }
+            catch (Exception ex) { ShowError(UiText.Get("清理执行失败"), ex); }
             finally
             {
                 foreach (var pair in originalActions) pair.Key.RecommendedAction = pair.Value;
@@ -492,22 +530,22 @@ namespace DiskCleanupAssistant
         private void EmptyRecycleBin_Click(object sender, RoutedEventArgs e)
         {
             if (_busy) return;
-            if (MessageBox.Show("将永久清空所有本地磁盘的回收站。回收站中的个人文件也会被删除。是否继续？",
-                "第一次确认：清空回收站", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-            if (MessageBox.Show("这是第二次确认。清空后无法由本软件恢复。确定继续吗？",
-                "第二次确认：不可恢复", MessageBoxButton.YesNo, MessageBoxImage.Stop) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(UiText.Get("将永久清空所有本地磁盘的回收站。回收站中的个人文件也会被删除。是否继续？"),
+                UiText.Get("第一次确认：清空回收站"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(UiText.Get("这是第二次确认。清空后无法由本软件恢复。确定继续吗？"),
+                UiText.Get("第二次确认：不可恢复"), MessageBoxButton.YesNo, MessageBoxImage.Stop) != MessageBoxResult.Yes) return;
             var before = TotalFreeBytes();
             try
             {
                 NativeMethods.EmptyRecycleBin();
                 var delta = Math.Max(0, TotalFreeBytes() - before);
-                var result = new ActionResult { Path = "所有本地磁盘回收站", Status = ActionStatus.Success, Message = "已永久清空回收站", EstimatedBytes = delta };
+                var result = new ActionResult { Path = UiText.Get("所有本地磁盘回收站"), Status = ActionStatus.Success, Message = UiText.Get("已永久清空回收站"), EstimatedBytes = delta };
                 _store.AppendResults(new[] { result });
                 LoadHistory();
                 RefreshOverview();
-                StatusText.Text = "回收站已清空；磁盘可用空间实测增加 " + SizeFormatter.Format(delta) + "。";
+                StatusText.Text = UiText.Get("回收站已清空；磁盘可用空间实测增加 ") + SizeFormatter.Format(delta) + "。";
             }
-            catch (Exception ex) { ShowError("清空回收站失败", ex); }
+            catch (Exception ex) { ShowError(UiText.Get("清空回收站失败"), ex); }
         }
 
         private void CandidateGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -518,9 +556,9 @@ namespace DiskCleanupAssistant
         private void ShowCandidateDetails(CandidateRecord item)
         {
             var hasItem = item != null;
-            EvidenceText.Text = hasItem ? item.EvidenceDisplay : "请在上方单击一个项目，查看它为什么会被列出。";
-            ImpactText.Text = hasItem ? DetailValue(item.DeletionImpact, "影响尚未确认，不建议清理。") : "选择项目后，说明清理后会发生什么。";
-            RecommendationText.Text = hasItem ? DetailValue(item.Recommendation, "先打开所在位置人工确认") + "（" + item.ActionDisplay + "）" : "未确认用途的项目不会被保守选择。";
+            EvidenceText.Text = hasItem ? item.EvidenceDisplay : UiText.Get("请在上方单击一个项目，查看它为什么会被列出。");
+            ImpactText.Text = hasItem ? DetailValue(item.DeletionImpact, UiText.Get("影响尚未确认，不建议清理。")) : UiText.Get("选择项目后，说明清理后会发生什么。");
+            RecommendationText.Text = hasItem ? DetailValue(item.Recommendation, UiText.Get("先打开所在位置人工确认")) + "（" + item.ActionDisplay + "）" : UiText.Get("未确认用途的项目不会被保守选择。");
 
             var color = hasItem ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedBrush");
             EvidenceText.Foreground = color;
@@ -537,7 +575,7 @@ namespace DiskCleanupAssistant
         {
             if (CleanupExecutor.IsAdministrator())
             {
-                StatusText.Text = "当前已经是管理员权限。";
+                StatusText.Text = UiText.Get("当前已经是管理员权限。");
                 return;
             }
 
@@ -550,25 +588,25 @@ namespace DiskCleanupAssistant
                     Verb = "runas",
                     WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory
                 });
-                if (started == null) throw new InvalidOperationException("Windows 未能启动管理员实例");
+                if (started == null) throw new InvalidOperationException(UiText.Get("Windows 未能启动管理员实例"));
                 Close();
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
-                StatusText.Text = "已取消管理员授权，仍以普通权限运行。";
+                StatusText.Text = UiText.Get("已取消管理员授权，仍以普通权限运行。");
             }
             catch (Exception ex)
             {
-                ShowError("无法切换到管理员权限", ex);
+                ShowError(UiText.Get("无法切换到管理员权限"), ex);
             }
         }
 
         private void UpdateElevationState()
         {
             var elevated = CleanupExecutor.IsAdministrator();
-            AdminBadge.Text = elevated ? "管理员权限" : "普通权限";
-            ElevationButton.ToolTip = elevated ? "当前已是管理员权限" : "点击后由 Windows 请求管理员授权";
-            ElevationButton.SetValue(AutomationProperties.NameProperty, elevated ? "管理员权限" : "切换到管理员权限");
+            AdminBadge.Text = elevated ? UiText.Get("管理员权限") : UiText.Get("普通权限");
+            ElevationButton.ToolTip = elevated ? UiText.Get("当前已是管理员权限") : UiText.Get("点击后由 Windows 请求管理员授权");
+            ElevationButton.SetValue(AutomationProperties.NameProperty, elevated ? UiText.Get("管理员权限") : UiText.Get("切换到管理员权限"));
             ElevationShieldGlyph.Foreground = (Brush)FindResource(elevated ? "AccentBrush" : "MutedBrush");
             AdminBadge.Foreground = (Brush)FindResource(elevated ? "AccentBrush" : "TextBrush");
         }
@@ -576,7 +614,7 @@ namespace DiskCleanupAssistant
         private void DuplicateGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             var item = DuplicateGrid.SelectedItem as CandidateRecord;
-            if (item != null) StatusText.Text = "该组全部路径：" + string.Join("  |  ", item.Paths);
+            if (item != null) StatusText.Text = UiText.Get("该组全部路径：") + string.Join("  |  ", item.Paths);
         }
 
         private void OpenSelectedPath_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -589,7 +627,7 @@ namespace DiskCleanupAssistant
                 var args = File.Exists(item.Path) ? "/select,\"" + item.Path + "\"" : "\"" + item.Path + "\"";
                 Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
             }
-            catch (Exception ex) { ShowError("无法打开路径", ex); }
+            catch (Exception ex) { ShowError(UiText.Get("无法打开路径"), ex); }
         }
 
         private void CancelScan_Click(object sender, RoutedEventArgs e)
@@ -603,12 +641,12 @@ namespace DiskCleanupAssistant
             if (_scanPause.IsPaused)
             {
                 _scanPause.Resume();
-                StatusText.Text = "扫描已继续。";
+                StatusText.Text = UiText.Get("扫描已继续。");
             }
             else
             {
                 _scanPause.Pause();
-                StatusText.Text = "扫描已暂停；可以继续或取消。";
+                StatusText.Text = UiText.Get("扫描已暂停；可以继续或取消。");
             }
         }
 
@@ -655,7 +693,7 @@ namespace DiskCleanupAssistant
             selector.Items.Clear();
             selector.Items.Add(new DriveChoice
             {
-                Label = "所有本地磁盘",
+                Label = UiText.Get("所有本地磁盘"),
                 IsAll = true,
                 Roots = drives.Select(drive => drive.RootDirectory.FullName).ToList()
             });
@@ -704,24 +742,24 @@ namespace DiskCleanupAssistant
         private async void UninstallSelected_Click(object sender, RoutedEventArgs e)
         {
             var app = AppsGrid.SelectedItem as InstalledAppRecord;
-            if (app == null) { MessageBox.Show("请先选择一个软件。", "软件卸载"); return; }
-            if (MessageBox.Show("将调用“" + app.DisplayName + "”登记的官方卸载程序。磁盘清理助手不会直接删除安装目录。是否继续？",
-                "确认调用官方卸载", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            if (app == null) { MessageBox.Show(UiText.Get("请先选择一个软件。"), UiText.Get("软件卸载")); return; }
+            if (MessageBox.Show(UiText.Get("将调用“") + app.DisplayName + UiText.Get("”登记的官方卸载程序。磁盘清理助手不会直接删除安装目录。是否继续？"),
+                UiText.Get("确认调用官方卸载"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
             try
             {
                 var process = _appsProvider.StartUninstall(app);
-                StatusText.Text = "已启动 " + app.DisplayName + " 的官方卸载程序；完成后可点击“检查所选软件残留”。";
+                StatusText.Text = UiText.Get("已启动 ") + app.DisplayName + UiText.Get(" 的官方卸载程序；完成后可点击“检查所选软件残留”。");
                 await Task.Delay(1500);
                 RefreshApps();
             }
-            catch (Exception ex) { ShowError("无法启动官方卸载程序", ex); }
+            catch (Exception ex) { ShowError(UiText.Get("无法启动官方卸载程序"), ex); }
         }
 
         private async void ScanResiduals_Click(object sender, RoutedEventArgs e)
         {
             var app = AppsGrid.SelectedItem as InstalledAppRecord;
-            if (app == null) { MessageBox.Show("请先选择软件；如果卸载后列表已刷新，请在卸载前完成此检查。", "残留检查"); return; }
-            SetBusy(true, "正在只读检查 " + app.DisplayName + " 的疑似残留…");
+            if (app == null) { MessageBox.Show(UiText.Get("请先选择软件；如果卸载后列表已刷新，请在卸载前完成此检查。"), UiText.Get("残留检查")); return; }
+            SetBusy(true, UiText.Get("正在只读检查 ") + app.DisplayName + UiText.Get(" 的疑似残留…"));
             try
             {
                 var residuals = await _appsProvider.FindResidualsAsync(app, CancellationToken.None);
@@ -730,9 +768,9 @@ namespace DiskCleanupAssistant
                 PageTabs.SelectedIndex = 3;
                 PageTitle.Text = _titles[3];
                 SetSelectedNavigation(3);
-                StatusText.Text = "发现 " + residuals.Count + " 个疑似残留；全部默认未选择，只供进一步判断。";
+                StatusText.Text = UiText.Get("发现 ") + residuals.Count + UiText.Get(" 个疑似残留；全部默认未选择，只供进一步判断。");
             }
-            catch (Exception ex) { ShowError("残留检查失败", ex); }
+            catch (Exception ex) { ShowError(UiText.Get("残留检查失败"), ex); }
             finally { SetBusy(false, null); }
         }
 
@@ -766,13 +804,13 @@ namespace DiskCleanupAssistant
         {
             if (!_updateChecker.IsConfigured)
             {
-                if (showNoUpdate) MessageBox.Show("开发版尚未注入正式发布公钥。签名更新检查将在公开构建流水线配置后启用。", "更新检查");
+                if (showNoUpdate) MessageBox.Show(UiText.Get("开发版尚未注入正式发布公钥。签名更新检查将在公开构建流水线配置后启用。"), UiText.Get("更新检查"));
                 return;
             }
             if (!_settings.UpdateChecksEnabled && !showNoUpdate) return;
             if (_settings.LastUpdateCheckUtc.HasValue && DateTime.UtcNow - _settings.LastUpdateCheckUtc.Value < TimeSpan.FromDays(1))
             {
-                if (showNoUpdate) MessageBox.Show("今天已经检查过更新，不会重复联网。", "更新检查");
+                if (showNoUpdate) MessageBox.Show(UiText.Get("今天已经检查过更新，不会重复联网。"), UiText.Get("更新检查"));
                 return;
             }
             _settings.LastUpdateCheckUtc = DateTime.UtcNow;
@@ -782,12 +820,12 @@ namespace DiskCleanupAssistant
                 var update = await _updateChecker.CheckAsync(CancellationToken.None);
                 if (update == null)
                 {
-                    if (showNoUpdate) MessageBox.Show("当前已经是最新版本。", "更新检查");
+                    if (showNoUpdate) MessageBox.Show(UiText.Get("当前已经是最新版本。"), UiText.Get("更新检查"));
                 }
-                else if (MessageBox.Show("发现新版本 " + update.Version + "，是否打开官方发布页？", "发现更新", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                else if (MessageBox.Show(UiText.Get("发现新版本 ") + update.Version + UiText.Get("，是否打开官方发布页？"), UiText.Get("发现更新"), MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                     Process.Start(new ProcessStartInfo(update.ReleaseNotesUrl) { UseShellExecute = true });
             }
-            catch (Exception ex) { ShowError("更新检查失败", ex); }
+            catch (Exception ex) { ShowError(UiText.Get("更新检查失败"), ex); }
         }
 
         private void SaveSettings_Click(object sender, RoutedEventArgs e)
@@ -799,7 +837,7 @@ namespace DiskCleanupAssistant
             _store.SaveSettings(_settings);
             SelectByTag(LargeThreshold, _settings.LargeFileThresholdBytes);
             LoadHistory();
-            StatusText.Text = "设置已保存。";
+            StatusText.Text = UiText.Get("设置已保存。");
         }
 
         private void ApplySettingsToUi()
@@ -831,10 +869,10 @@ namespace DiskCleanupAssistant
 
         private void ClearLocalData_Click(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show("将删除本软件保存的扫描快照和最近30天清理记录，不会删除其他文件。是否继续？",
-                "清除本地数据", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-            try { _store.ClearAll(); _history.Clear(); StatusText.Text = "已清除磁盘清理助手的本地数据。"; }
-            catch (Exception ex) { ShowError("清除本地数据失败", ex); }
+            if (MessageBox.Show(UiText.Get("将删除本软件保存的扫描快照和最近30天清理记录，不会删除其他文件。是否继续？"),
+                UiText.Get("清除本地数据"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            try { _store.ClearAll(); _history.Clear(); StatusText.Text = UiText.Get("已清除磁盘清理助手的本地数据。"); }
+            catch (Exception ex) { ShowError(UiText.Get("清除本地数据失败"), ex); }
         }
 
         private void SetBusy(bool value, string message)
@@ -911,6 +949,7 @@ namespace DiskCleanupAssistant
         private sealed class DriveRow
         {
             public string Root { get; set; } public string Name { get; set; } public string Label { get; set; } public string Total { get; set; }
+            public string AccessibleName { get { return string.Format(UiText.Get("选择磁盘 {0}"), Name); } }
             public string Used { get; set; } public string Free { get; set; } public string Percent { get; set; }
             public double UsedPercent { get; set; } public bool IsCritical { get; set; } public bool IsSelected { get; set; }
         }

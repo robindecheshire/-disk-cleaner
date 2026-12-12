@@ -1,3 +1,4 @@
+using DiskCleanupAssistant.Localization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -151,7 +152,7 @@ namespace DiskCleanupAssistant.Rules
             reason = null;
             if (string.IsNullOrWhiteSpace(path))
             {
-                reason = "路径为空";
+                reason = UiText.Get("路径为空");
                 return true;
             }
 
@@ -159,28 +160,28 @@ namespace DiskCleanupAssistant.Rules
             try { full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar); }
             catch
             {
-                reason = "路径无法规范化";
+                reason = UiText.Get("路径无法规范化");
                 return true;
             }
 
             var root = Path.GetPathRoot(full);
             if (string.Equals(root == null ? null : root.TrimEnd('\\'), full, StringComparison.OrdinalIgnoreCase))
             {
-                reason = "禁止处理磁盘根目录";
+                reason = UiText.Get("禁止处理磁盘根目录");
                 return true;
             }
 
             var lower = ("\\" + full.Replace('/', '\\')).ToLowerInvariant();
             if (full.Split(Path.DirectorySeparatorChar).Any(part => part.Equals(".git", StringComparison.OrdinalIgnoreCase)))
             {
-                reason = "Git 仓库元数据受保护";
+                reason = UiText.Get("Git 仓库元数据受保护");
                 return true;
             }
             foreach (var fragment in ProtectedFragments)
             {
                 if (lower.Contains(fragment))
                 {
-                    reason = "命中系统或项目保护路径：" + fragment;
+                    reason = UiText.Get("命中系统或项目保护路径：") + fragment;
                     return true;
                 }
             }
@@ -190,19 +191,19 @@ namespace DiskCleanupAssistant.Rules
             var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
             if (IsSameOrChild(full, windows) && !IsKnownAllowedSystemPath(full))
             {
-                reason = "Windows 目录仅允许规则明确列出的临时位置";
+                reason = UiText.Get("Windows 目录仅允许规则明确列出的临时位置");
                 return true;
             }
             if (IsSameOrChild(full, programFiles) || IsSameOrChild(full, programFilesX86))
             {
-                reason = "程序安装目录不能作为普通清理目标";
+                reason = UiText.Get("程序安装目录不能作为普通清理目标");
                 return true;
             }
 
             var extension = Path.GetExtension(full).ToLowerInvariant();
             if (SensitiveExtensions.Contains(extension))
             {
-                reason = "数据库、凭据或虚拟磁盘类文件受保护";
+                reason = UiText.Get("数据库、凭据或虚拟磁盘类文件受保护");
                 return true;
             }
             return false;
@@ -304,9 +305,11 @@ namespace DiskCleanupAssistant.Rules
             var assembly = Assembly.GetExecutingAssembly();
             using (var stream = assembly.GetManifestResourceStream("DiskCleanupAssistant.Rules.cleanup-rules.json"))
             {
-                if (stream == null) throw new InvalidOperationException("内嵌清理规则缺失");
+                if (stream == null) throw new InvalidOperationException(UiText.Get("内嵌清理规则缺失"));
                 var serializer = new DataContractJsonSerializer(typeof(List<CleanupRule>));
-                return (List<CleanupRule>)serializer.ReadObject(stream);
+                var rules = (List<CleanupRule>)serializer.ReadObject(stream);
+                foreach (var rule in rules) RuleText.Apply(rule);
+                return rules;
             }
         }
     }

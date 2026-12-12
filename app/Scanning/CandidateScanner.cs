@@ -1,3 +1,4 @@
+using DiskCleanupAssistant.Localization;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -65,7 +66,7 @@ namespace DiskCleanupAssistant.Scanning
                 .Where(target => selectedRoots == null || selectedRoots.Any(root => IsOnDrive(target.Value, root)))
                 .ToList();
             var totalSteps = targets.Count;
-            if (progress != null) progress.Report(new ScanProgress { CurrentPath = "准备扫描", CompletedSteps = 0, TotalSteps = totalSteps });
+            if (progress != null) progress.Report(new ScanProgress { CurrentPath = UiText.Get("准备扫描"), CompletedSteps = 0, TotalSteps = totalSteps });
             for (var targetIndex = 0; targetIndex < targets.Count; targetIndex++)
             {
                 WaitIfPaused(pause, token);
@@ -144,7 +145,7 @@ namespace DiskCleanupAssistant.Scanning
             candidates = candidates.GroupBy(candidate => candidate.Path, StringComparer.OrdinalIgnoreCase).Select(group => group.First()).ToList();
             AssignIds(candidates);
             watch.Stop();
-            return Snapshot(selectedRoots == null ? new[] { "已知缓存位置" } : selectedRoots, candidates, examined, denied, watch.Elapsed, true);
+            return Snapshot(selectedRoots == null ? new[] { UiText.Get("已知缓存位置") } : selectedRoots, candidates, examined, denied, watch.Elapsed, true);
         }
 
         private static string NormalizeDriveRoot(string path)
@@ -285,11 +286,11 @@ namespace DiskCleanupAssistant.Scanning
                 SelectionTier = SelectionTier.Never,
                 RecommendedAction = ActionKind.None,
                 Owner = GuessOwner(path),
-                Identity = GuessOwner(path) + " 路径下的“" + name + "”目录",
-                SuspectedPurpose = diagnostics ? "疑似日志或崩溃诊断数据" : "疑似应用缓存；仅凭目录名不能确认",
-                Evidence = "目录名称匹配常见缓存/日志模式，尚未确认软件元数据",
-                DeletionImpact = "用途尚未充分确认，可能丢失诊断资料或触发重新下载",
-                Recommendation = "查看第一层内容和所属软件后再决定；不会自动选择",
+                Identity = GuessOwner(path) + UiText.Get(" 路径下的“") + name + UiText.Get("”目录"),
+                SuspectedPurpose = diagnostics ? UiText.Get("疑似日志或崩溃诊断数据") : UiText.Get("疑似应用缓存；仅凭目录名不能确认"),
+                Evidence = UiText.Get("目录名称匹配常见缓存/日志模式，尚未确认软件元数据"),
+                DeletionImpact = UiText.Get("用途尚未充分确认，可能丢失诊断资料或触发重新下载"),
+                Recommendation = UiText.Get("查看第一层内容和所属软件后再决定；不会自动选择"),
                 ModifiedUtc = stats.LatestWriteUtc,
                 SizeComplete = stats.Complete,
                 IsLocked = stats.HasLockedFile,
@@ -313,11 +314,11 @@ namespace DiskCleanupAssistant.Scanning
                 SelectionTier = SelectionTier.Never,
                 RecommendedAction = ActionKind.OpenLocation,
                 Owner = GuessOwner(path),
-                Identity = known ? ext + " 大文件" : "大型文件",
-                SuspectedPurpose = known ? "可能是安装包、压缩包、备份或未完成下载" : "用途未知的大文件",
-                Evidence = "文件大小达到阈值；扩展名为 " + (string.IsNullOrEmpty(ext) ? "无" : ext) + "，未读取私人内容",
-                DeletionImpact = protectedFile ? "位于受保护或用户资料位置，只允许查看" : "可能是唯一副本，删除前必须确认来源和备份",
-                Recommendation = protectedFile ? (protectionReason ?? "打开所在位置人工判断") : "打开所在位置并确认不再需要",
+                Identity = known ? ext + UiText.Get(" 大文件") : UiText.Get("大型文件"),
+                SuspectedPurpose = known ? UiText.Get("可能是安装包、压缩包、备份或未完成下载") : UiText.Get("用途未知的大文件"),
+                Evidence = UiText.Get("文件大小达到阈值；扩展名为 ") + (string.IsNullOrEmpty(ext) ? UiText.Get("无") : ext) + UiText.Get("，未读取私人内容"),
+                DeletionImpact = protectedFile ? UiText.Get("位于受保护或用户资料位置，只允许查看") : UiText.Get("可能是唯一副本，删除前必须确认来源和备份"),
+                Recommendation = protectedFile ? (protectionReason ?? UiText.Get("打开所在位置人工判断")) : UiText.Get("打开所在位置并确认不再需要"),
                 ModifiedUtc = info.LastWriteUtc,
                 SizeComplete = true,
                 IsLocked = NativeMethods.IsLocked(path),
@@ -398,7 +399,7 @@ namespace DiskCleanupAssistant.Scanning
             var parts = path.Split(Path.DirectorySeparatorChar);
             for (var i = parts.Length - 2; i >= 0; i--)
                 if (!string.IsNullOrWhiteSpace(parts[i]) && !ignored.Contains(parts[i]) && !parts[i].EndsWith(":")) return parts[i];
-            return "未知软件";
+            return UiText.Get("未知软件");
         }
 
         private static void AssignIds(List<CandidateRecord> candidates)
