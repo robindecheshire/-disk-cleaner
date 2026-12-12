@@ -21,11 +21,11 @@ if (-not (Test-Path -LiteralPath $referenceAssembly)) {
 }
 
 $msbuildCandidates = @(
-    'D:\VS2022BT\MSBuild\Current\Bin\MSBuild.exe',
+    $env:MSBUILD_EXE_PATH,
     "${env:ProgramFiles}\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe",
     "${env:ProgramFiles}\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\MSBuild.exe"
 )
-$msbuild = $msbuildCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+$msbuild = $msbuildCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 if (-not $msbuild) {
     $where = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (Test-Path -LiteralPath $where) {
