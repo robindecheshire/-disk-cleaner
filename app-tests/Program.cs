@@ -23,12 +23,14 @@ namespace DiskCleanupAssistant.Tests
         private static int _passed;
         private static int _failed;
 
+        [STAThread]
         private static int Main()
         {
             AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
             AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
             UiText.Initialize(new string[0], CultureInfo.GetCultureInfo("zh-CN"));
             Run("界面语言遵循系统显示语言并有英文回退", UiLanguageFollowsWindows);
+            Run("中文与英文的实际 WPF 主窗口都能初始化", WindowLoadsInBothLanguages);
             Run("内嵌规则可以加载", RulesLoad);
             Run("近期内容不会让明确缓存目录从快速扫描消失", WholeRootCacheIsReported);
             Run("快速扫描进度按规则数量真实推进", QuickScanReportsProgress);
@@ -113,6 +115,34 @@ namespace DiskCleanupAssistant.Tests
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 5) { return; }
             Assert(false, "拒绝访问不应按取消授权处理");
+        }
+
+        private static void WindowLoadsInBothLanguages()
+        {
+            var app = new App { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+            app.InitializeComponent();
+            try
+            {
+                foreach (var locale in new[] { "zh-CN", "en-US" })
+                {
+                    UiText.Initialize(new string[0], CultureInfo.GetCultureInfo(locale));
+                    var window = new MainWindow();
+                    try
+                    {
+                        window.NavigateToPage(1);
+                        var scope = (System.Windows.Controls.ComboBox)window.FindName("DriveSelector");
+                        var search = (System.Windows.Controls.TextBox)window.FindName("CandidateSearch");
+                        Assert(window.Title == (locale == "en-US" ? "Disk Cleanup Assistant" : "磁盘清理助手"),
+                            "窗口标题未跟随语言：" + locale);
+                        Assert(scope != null && search != null, "扫描范围或搜索控件没有加载");
+                        scope.ApplyTemplate();
+                        Assert(scope.Template.FindName("PART_Popup", scope) is System.Windows.Controls.Primitives.Popup,
+                            "下拉菜单没有使用新的弹层模板");
+                    }
+                    finally { window.Close(); }
+                }
+            }
+            finally { UiText.Initialize(new string[0], CultureInfo.GetCultureInfo("zh-CN")); }
         }
 
         private static void UiLanguageFollowsWindows()
